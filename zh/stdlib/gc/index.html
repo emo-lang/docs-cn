@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>`gc` 包</title>
+<meta name="description" content="GC 堆的分配器与收集器：自由表和 mark-sweep 用纯 Emo 写，骑在解释器 运行准入的对象模型门上(docs/gc-heap.md 是设计 笔记)。arena 是宿主的;它之上的一切——刻块、带切分与合并的自由 几何、追踪、sweep——都是这个包。一份源码服务每一个应答相同门的…">
+<link rel="icon" href="/logo.png">
+<script>
+(function () {
+  try {
+    if (localStorage.getItem('emo-theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+:root {
+  --bg: #ffffff;
+  --panel: #f6f8fa;
+  --sunk: #f6f8fa;
+  --line: #eaecef;
+  --text: #2c3e50;
+  --dim: #6a737d;
+  --accent: #3eaf7c;
+  --accent-dim: #c6e8d8;
+  --header-bg: rgba(255, 255, 255, 0.92);
+  --code-text: #476582;
+  --strong: #2c3e50;
+  --out-bg: #f0f9f4;
+  --out-text: #2d6a4f;
+  --on-accent: #ffffff;
+  --sidebar-bg: #f7f8fa;
+  --navbar-h: 3.2rem;
+  --mono: "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", Arial, sans-serif;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #1e1e20;
+  --panel: #252529;
+  --sunk: #252529;
+  --line: #3a3a3f;
+  --text: #eaecef;
+  --dim: #9da5b0;
+  --accent: #4fc08d;
+  --accent-dim: #2f6b4f;
+  --header-bg: rgba(30, 30, 32, 0.92);
+  --code-text: #c8d3e0;
+  --strong: #ffffff;
+  --out-bg: #1e2a24;
+  --out-text: #a8d8c2;
+  --on-accent: #0b120e;
+  --sidebar-bg: #202024;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* ---- navbar ---- */
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: var(--navbar-h);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 1.5rem;
+  background: var(--header-bg);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--line);
+}
+.site-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  white-space: nowrap;
+}
+.site-name span { color: var(--accent); }
+.site-name:hover { text-decoration: none; }
+.nav-links { display: flex; align-items: center; gap: 1.2rem; margin-left: 1rem; font-size: 0.82rem; }
+.nav-link { color: var(--text); }
+.nav-link:hover { color: var(--accent); text-decoration: none; }
+.nav-link.active { color: var(--accent); font-weight: 600; }
+.nav-controls { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; }
+.menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  padding: 0;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.menu-toggle svg { width: 1.1rem; height: 1.1rem; }
+.lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  line-height: 1;
+}
+.lang-toggle .lang { display: inline-block; padding: 0.35rem 0.5rem; color: var(--dim); }
+.lang-toggle a.lang:hover { color: var(--text); background: var(--panel); text-decoration: none; }
+.lang-toggle .lang.active { color: var(--on-accent); background: var(--accent); font-weight: 600; }
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.theme-toggle:hover { color: var(--accent); }
+.theme-toggle svg { width: 0.9rem; height: 0.9rem; display: block; }
+.github-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  color: var(--dim);
+  border-radius: 6px;
+}
+.github-link:hover { color: var(--text); background: var(--panel); text-decoration: none; }
+.github-link svg { width: 0.95rem; height: 0.95rem; display: block; }
+.theme-toggle .icon-sun { display: none; }
+.theme-toggle .icon-moon { display: block; }
+[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+
+/* ---- page: sidebar + content ---- */
+.page { display: grid; grid-template-columns: 14.4rem minmax(0, 1fr); align-items: start; }
+.sidebar {
+  position: sticky;
+  top: var(--navbar-h);
+  height: calc(100vh - var(--navbar-h));
+  overflow-y: auto;
+  padding: 1.25rem 0.75rem 1.75rem;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--line);
+  font-size: 0.82rem;
+}
+.sidebar-group { margin-bottom: 1.75rem; }
+.sidebar-heading {
+  margin: 0.2rem 0 0.4rem 0.6rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.page-toc { list-style: none; margin: 0; padding: 0; }
+.page-toc ul { list-style: none; margin: 0; padding-left: 0.85rem; }
+.page-toc li { margin: 0.15rem 0; }
+.page-toc a {
+  display: block;
+  padding: 0.18rem 0.6rem;
+  color: var(--dim);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+.page-toc a:hover { color: var(--accent); text-decoration: none; }
+.page-toc a.active { color: var(--accent); font-weight: 600; }
+.sidebar-mask { display: none; }
+
+/* ---- content ---- */
+.content {
+  min-width: 0;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 1.75rem 2rem 3.5rem;
+  overflow-wrap: break-word;
+}
+.content h1 { font-size: 1.85rem; line-height: 1.3; margin: 0 0 0.8rem; }
+.content h2 {
+  font-size: 1.35rem;
+  line-height: 1.35;
+  margin: 2rem 0 0.75rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--line);
+}
+.content h3 { font-size: 1.1rem; margin: 1.5rem 0 0.6rem; }
+.content h1, .content h2, .content h3 { font-weight: 600; }
+.content h1, .content h2, .content h3 { scroll-margin-top: calc(var(--navbar-h) + 0.75rem); }
+.content p { margin: 0.8rem 0; }
+.content ul, .content ol { margin: 0.8rem 0; padding-left: 1.4rem; }
+.content li { margin: 0.25rem 0; }
+.content strong { font-weight: 600; color: var(--strong); }
+.content img { max-width: 100%; }
+code {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  color: var(--code-text);
+  background: var(--panel);
+  padding: 0.2rem 0.4rem;
+  border-radius: 3px;
+}
+pre {
+  position: relative;
+  margin: 0.9rem 0;
+  padding: 1rem 1.25rem;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: auto;
+}
+pre code {
+  display: block;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--code-text);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  white-space: pre;
+}
+pre.output { background: var(--out-bg); border-color: var(--accent-dim); }
+pre.output code { color: var(--out-text); }
+pre .copy {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.15rem 0.45rem;
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  color: var(--dim);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+pre:hover .copy { opacity: 1; }
+pre .copy:hover { color: var(--accent); }
+table { width: 100%; border-collapse: collapse; margin: 0.9rem 0; font-size: 0.8rem; }
+th, td { border: 1px solid var(--line); padding: 0.5em 0.8em; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+blockquote {
+  margin: 1rem 0;
+  padding: 0.2rem 0.9rem;
+  border-left: 0.2rem solid var(--line);
+  color: var(--dim);
+}
+hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
+.header-anchor {
+  float: left;
+  margin-left: -1em;
+  color: var(--accent);
+  opacity: 0;
+  text-decoration: none;
+}
+.content h2:hover .header-anchor, .content h3:hover .header-anchor { opacity: 1; text-decoration: none; }
+.page-footer {
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 0.75rem;
+}
+.page-footer p { margin: 0.25rem 0; }
+
+@media (max-width: 900px) {
+  .nav-links { display: none; }
+  .menu-toggle { display: inline-flex; }
+  .navbar { padding: 0 1rem; gap: 0.6rem; }
+  .site-name { font-size: 1.05rem; }
+  .page { grid-template-columns: 1fr; }
+  .sidebar {
+    position: fixed;
+    top: var(--navbar-h);
+    left: 0;
+    width: 80%;
+    max-width: 20rem;
+    height: calc(100vh - var(--navbar-h));
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    z-index: 30;
+    box-shadow: 2px 0 8px rgba(0, 0, 0, 0.12);
+  }
+  body.sidebar-open .sidebar { transform: none; }
+  .sidebar-mask {
+    display: none;
+    position: fixed;
+    inset: var(--navbar-h) 0 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 25;
+  }
+  body.sidebar-open .sidebar-mask { display: block; }
+  .content { padding: 1.25rem 1rem 2.5rem; }
+  .content h1 { font-size: 1.6rem; }
+  table { display: block; overflow-x: auto; }
+  th, td { overflow-wrap: anywhere; }
+}
+
+.sidebar-sections { margin-bottom: 0.5rem; }
+.sidebar-sections a { font-size: 0.79rem; }
+</style>
+</head>
+<body>
+<header class="navbar">
+  <button class="menu-toggle" type="button" aria-label="菜单" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+  </button>
+  <a class="site-name" href="/zh/">emo<span>.docs</span></a>
+  <nav class="nav-links"><a class="nav-link" href="/zh/">概览</a><a class="nav-link" href="/zh/intro/">语言</a><a class="nav-link" href="/zh/api/">API 参考</a><a class="nav-link active" href="/zh/stdlib/">标准库指南</a><a class="nav-link" href="/zh/guides/emo-ui/intro">EmoUI</a></nav>
+  <div class="nav-controls">
+    <div class="lang-toggle" role="group" aria-label="Language"><a class="lang" href="/stdlib/gc/">EN</a><span class="lang active" aria-current="true">中文</span></div>
+    <button class="theme-toggle" type="button" aria-label="切换到深色主题" title="切换到深色主题" data-label-light="切换到浅色主题" data-label-dark="切换到深色主题">
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+    <a class="github-link" href="https://github.com/emo-lang/emo" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+    </a>
+  </div>
+</header>
+<div class="page">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-group"><p class="sidebar-heading">文档导航</p><ul class="page-toc sidebar-sections"><li><a class="" href="/zh/intro/">语言参考</a></li><li><a class="" href="/zh/lang/">核心类型指南</a></li><li><a class="" href="/zh/api/">API 参考</a></li><li><a class="active" href="/zh/stdlib/">标准库指南</a></li><li><a class="" href="/zh/guides/tour/">语言导览</a></li><li><a class="" href="/zh/guides/emo-ui/intro">EmoUI 指南</a></li></ul></div><div class="sidebar-group"><p class="sidebar-heading">本页目录</p><ul class="page-toc"><li><a href="#使用包">使用包</a></li><li><a href="#对象模型一口气版">对象模型一口气版</a></li><li><a href="#词的打标">词的打标</a></li><li><a href="#arena-与分配器">arena 与分配器</a></li><li><a href="#struct-访问器">struct 访问器</a></li><li><a href="#array-访问器">array 访问器</a></li><li><a href="#float-数组">float 数组</a></li><li><a href="#压缩">压缩</a></li><li><a href="#收集器">收集器</a></li><li><a href="#何时-raise">何时 raise</a></li></ul></div>
+  </aside>
+  <div class="sidebar-mask"></div>
+  <main class="content">
+<h1 id="gc-包"><code>gc</code> 包</h1>
+<p>GC 堆的分配器与收集器：自由表和 mark-sweep 用纯 Emo 写，骑在解释器
+运行准入的对象模型门上(<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/gc-heap.md"><code>docs/gc-heap.md</code></a> 是设计
+笔记)。arena 是宿主的;它之上的一切——刻块、带切分与合并的自由
+几何、追踪、sweep——都是这个包。一份源码服务每一个应答相同门的
+宿主;今天有三个宿主应答它们——解释器运行(模拟 arena)、<code>c</code>
+target(真实的 <code>malloc</code> 词)与 <code>riscv64</code> 金属(镜像自己的区域)
+——三者逐字节一致——而在其余 build
+target 上整个家族在检查期拒绝(E4032)，诚实的席位就是那三个。</p>
+<h2 id="使用包">使用包</h2>
+<pre><code class="language-emo">import &quot;gc&quot;
+
+gc.arena(65536)   // 每轮一次:分配器从此刻画的 arena
+</code></pre>
+<p>标准库随编译器一起发布，但它的包和其他包一样带版本：<code>import "gc"</code>
+需要 manifest 的 <code>deps</code> 块里有 <code>"gc" = "0.1.0"</code>。<code>arena</code> 造堆——
+有限的 arena 正是重点，没有自由区间能应答的分配就是响亮的结局。</p>
+<h2 id="对象模型一口气版">对象模型一口气版</h2>
+<p>堆词靠奇偶自描述：偶数词是标量(左移一位存储)，奇数词是引用——
+即分配时块应答的句柄——<code>0</code> 是 null。<code>struct</code> 是定长字段数，
+<code>array</code> 是带计数的词段，每块的槽 0 是收集器的头词。下面的访问器
+做了平移，调用者的字段索引从 0 起;槽 0 留给收集器。</p>
+<p>变异者纪律：要被收集尊重的句柄放进根——<code>ref_new</code>——并且收集期间
+不分配。裸 <code>var</code> 里的句柄对收集器不可见;它指名的块死在下一次
+<code>collect</code>。</p>
+<h2 id="词的打标">词的打标</h2>
+<pre><code class="language-emo">def is_ref(w Int64) Bool    // 奇偶位——槽的类型就是词的类型
+</code></pre>
+<h2 id="arena-与分配器">arena 与分配器</h2>
+<pre><code class="language-emo">def arena(words Int64) Void     // heap_new + 自由表整装出发
+def free_words() Int64          // arena 尚未刻出的词
+def addr_of(h Int64) Int64      // 句柄的头词偏移
+</code></pre>
+<p>自由几何是这个包自己的数据：两张 Map，一张按区间起点、一张按区间
+末尾后一个词。分配是首适配，take 切开选中的区间;释放与 Map 点名
+的邻居合并。</p>
+<h2 id="struct-访问器">struct 访问器</h2>
+<pre><code class="language-emo">def s_new(fields Int64) Int64             // 从自由表 take,刻块
+def s_set(b Int64, i Int64, v Int64) Void         // 存标量
+def s_get(b Int64, i Int64) Int64                 // 读标量
+def s_set_ref(b Int64, i Int64, h Int64) Void     // 存句柄或 null
+def s_get_ref(b Int64, i Int64) Int64             // 读句柄或 null
+</code></pre>
+<p><code>_ref</code> 一对拒绝偶数非零词——停在引用位置上的标量——放行 null：
+<code>0</code> 就是空引用，用 <code>is_ref</code> 或 <code>!= 0</code> 检验。</p>
+<h2 id="array-访问器">array 访问器</h2>
+<pre><code class="language-emo">def a_new(n Int64) Int64                  // 分配,应答句柄
+def a_len(a Int64) Int64                  // 词数
+def a_set(a Int64, i Int64, v Int64) Void         // 存标量
+def a_get(a Int64, i Int64) Int64                 // 读标量
+def a_set_ref(a Int64, i Int64, h Int64) Void     // 存句柄或 null
+def a_get_ref(a Int64, i Int64) Int64             // 读句柄或 null
+</code></pre>
+<h2 id="float-数组">float 数组</h2>
+<pre><code class="language-emo">def fa_new(n Int64) Int64                  // kind 3:全部槽位是裸 Float64 位
+def fa_set(a Int64, i Int64, v Float64) Void   // 精确写
+def fa_get(a Int64, i Int64) Float64           // 精确读
+</code></pre>
+<p>一个 float 的 64 位装不进奇偶标量通道(移位往返只保真最高位重复的
+词)，所以 float 有自己的块类型：槽内无奇偶、无引用，收集器追踪块
+但不走它的词。字节走标量通道：</p>
+<pre><code class="language-emo">def s_set_byte(b Int64, i Int64, v Byte) Void  // 0..255,读取时查范围
+def s_get_byte(b Int64, i Int64) Byte
+def a_set_byte(a Int64, i Int64, v Byte) Void
+def a_get_byte(a Int64, i Int64) Byte
+</code></pre>
+<h2 id="压缩">压缩</h2>
+<pre><code class="language-emo">def compact() Int64          // 标记、滑动、重写引用,应答归还的尾词
+def free_ranges() Int64      // 几何里的区间数——压缩后为一
+</code></pre>
+<p>滑动把全部活块搬到 arena 低端：每个引用——字段与根——经前向表
+重写，自由几何重置为背后的一个区间。碎片是路过状态，不是保存状态。</p>
+<h2 id="收集器">收集器</h2>
+<pre><code class="language-emo">def collect() Int64    // 从根标记,sweep 其余,应答收回的词数
+</code></pre>
+<p>sweep 把每个不可达块的区间还给自由几何、与邻居合并——一次收集
+释放的词，就是下一次分配刻出的词，demo 的第二代即为例证。</p>
+<p>一次完整收集：行走从宿主根表应答的根出发，沿每个奇数词推进，
+标记位切环，把工作栈排空到图的尽头，释放一切未标记的。它应答
+sweep 收回的物理词数。指向已释放块的根在门口响亮死去(E3050)——
+和每扇门给陈旧句柄的结局一样。</p>
+<h2 id="何时-raise">何时 raise</h2>
+<p>调用者的错误会 raise：偶数非零词按引用存储或读取;没有自由区间能
+应答的分配(<code>gc: the arena has no free range for the request</code>)。
+数据的错误是堆自己的错误——门的 E3050–E3052 与 E3054–E3057(陈旧
+句柄、块 kind 错、词越界、负数或超大分配、carve 压上绑定块、第二
+个 arena)，在 <a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/gc-heap.md"><code>docs/gc-heap.md</code></a> 里逐条命名。</p>
+    <footer class="page-footer">
+      <p>本页由 <code>docs/zh-CN/stdlib/gc.md</code> 构建，英文与中文镜像同步发布。</p>
+      <p><a href="/zh/stdlib/gc/gc.md">源码</a> · <a href="https://github.com/emo-lang/emo">GitHub</a> · MIT License</p>
+    </footer>
+  </main>
+</div>
+<script>
+document.querySelectorAll('pre').forEach(function (pre) {
+  if (pre.classList.contains('output')) return;
+  var code = pre.querySelector('code');
+  if (!code) return;
+  var button = document.createElement('button');
+  button.className = 'copy';
+  button.type = 'button';
+  button.textContent = 'copy';
+  button.addEventListener('click', function () {
+    navigator.clipboard.writeText(code.innerText).then(function () {
+      button.textContent = 'copied';
+      setTimeout(function () { button.textContent = 'copy'; }, 1200);
+    });
+  });
+  pre.appendChild(button);
+});
+
+(function () {
+  var root = document.documentElement;
+
+  var btn = document.querySelector('.theme-toggle');
+  if (btn) {
+    var lightLabel = btn.getAttribute('data-label-light') || 'Switch to light theme';
+    var darkLabel = btn.getAttribute('data-label-dark') || 'Switch to dark theme';
+    function isDark() { return root.getAttribute('data-theme') === 'dark'; }
+    function label() {
+      var next = isDark() ? lightLabel : darkLabel;
+      btn.setAttribute('aria-label', next);
+      btn.title = next;
+    }
+    btn.addEventListener('click', function () {
+      if (isDark()) {
+        root.removeAttribute('data-theme');
+        try { localStorage.setItem('emo-theme', 'light'); } catch (e) {}
+      } else {
+        root.setAttribute('data-theme', 'dark');
+        try { localStorage.setItem('emo-theme', 'dark'); } catch (e) {}
+      }
+      label();
+    });
+    label();
+  }
+
+  var menu = document.querySelector('.menu-toggle');
+  var mask = document.querySelector('.sidebar-mask');
+  function closeSidebar() {
+    document.body.classList.remove('sidebar-open');
+    if (menu) menu.setAttribute('aria-expanded', 'false');
+  }
+  if (menu) {
+    menu.addEventListener('click', function () {
+      var open = document.body.classList.toggle('sidebar-open');
+      menu.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
+  if (mask) mask.addEventListener('click', closeSidebar);
+  document.querySelectorAll('.sidebar a').forEach(function (a) {
+    a.addEventListener('click', closeSidebar);
+  });
+
+  document.querySelectorAll('.content h2[id], .content h3[id]').forEach(function (h) {
+    if (h.querySelector('.header-anchor')) return;
+    var a = document.createElement('a');
+    a.className = 'header-anchor';
+    a.href = '#' + h.id;
+    a.textContent = '#';
+    a.setAttribute('aria-hidden', 'true');
+    h.insertBefore(a, h.firstChild);
+  });
+
+  var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.page-toc a'));
+  if (tocLinks.length && 'IntersectionObserver' in window) {
+    var byId = {};
+    tocLinks.forEach(function (a) {
+      var id = decodeURIComponent(a.getAttribute('href').slice(1));
+      byId[id] = a;
+    });
+    var current = null;
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var link = byId[entry.target.id];
+        if (!link || link === current) return;
+        if (current) current.classList.remove('active');
+        link.classList.add('active');
+        current = link;
+      });
+    }, { rootMargin: '-70px 0px -75% 0px' });
+    document.querySelectorAll('.content h2[id], .content h3[id]').forEach(function (h) {
+      observer.observe(h);
+    });
+  }
+})();
+</script>
+
+</body>
+</html>

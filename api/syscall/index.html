@@ -1,0 +1,1443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>syscall package API — Emo</title>
+<meta name="description" content="The EmoOS gate&#x27;s user side: the typed Emo surface over the machine&#x27;s raw ecall, and the only thing a user program sees of the kernel boundary. This is not the…">
+<link rel="icon" href="/logo.png">
+<script>
+(function () {
+  try {
+    if (localStorage.getItem('emo-theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+:root {
+  --bg: #ffffff;
+  --panel: #f6f8fa;
+  --sunk: #f6f8fa;
+  --line: #eaecef;
+  --text: #2c3e50;
+  --dim: #6a737d;
+  --accent: #3eaf7c;
+  --accent-dim: #c6e8d8;
+  --header-bg: rgba(255, 255, 255, 0.92);
+  --code-text: #476582;
+  --strong: #2c3e50;
+  --out-bg: #f0f9f4;
+  --out-text: #2d6a4f;
+  --on-accent: #ffffff;
+  --sidebar-bg: #f7f8fa;
+  --navbar-h: 3.2rem;
+  --mono: "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", Arial, sans-serif;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #1e1e20;
+  --panel: #252529;
+  --sunk: #252529;
+  --line: #3a3a3f;
+  --text: #eaecef;
+  --dim: #9da5b0;
+  --accent: #4fc08d;
+  --accent-dim: #2f6b4f;
+  --header-bg: rgba(30, 30, 32, 0.92);
+  --code-text: #c8d3e0;
+  --strong: #ffffff;
+  --out-bg: #1e2a24;
+  --out-text: #a8d8c2;
+  --on-accent: #0b120e;
+  --sidebar-bg: #202024;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* ---- navbar ---- */
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: var(--navbar-h);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 1.5rem;
+  background: var(--header-bg);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--line);
+}
+.site-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  white-space: nowrap;
+}
+.site-name span { color: var(--accent); }
+.site-name:hover { text-decoration: none; }
+.nav-links { display: flex; align-items: center; gap: 1.2rem; margin-left: 1rem; font-size: 0.82rem; }
+.nav-link { color: var(--text); }
+.nav-link:hover { color: var(--accent); text-decoration: none; }
+.nav-link.active { color: var(--accent); font-weight: 600; }
+.nav-controls { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; }
+.menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  padding: 0;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.menu-toggle svg { width: 1.1rem; height: 1.1rem; }
+.lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  line-height: 1;
+}
+.lang-toggle .lang { display: inline-block; padding: 0.35rem 0.5rem; color: var(--dim); }
+.lang-toggle a.lang:hover { color: var(--text); background: var(--panel); text-decoration: none; }
+.lang-toggle .lang.active { color: var(--on-accent); background: var(--accent); font-weight: 600; }
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.theme-toggle:hover { color: var(--accent); }
+.theme-toggle svg { width: 0.9rem; height: 0.9rem; display: block; }
+.github-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  color: var(--dim);
+  border-radius: 6px;
+}
+.github-link:hover { color: var(--text); background: var(--panel); text-decoration: none; }
+.github-link svg { width: 0.95rem; height: 0.95rem; display: block; }
+.theme-toggle .icon-sun { display: none; }
+.theme-toggle .icon-moon { display: block; }
+[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+
+/* ---- page: sidebar + content ---- */
+.page { display: grid; grid-template-columns: 14.4rem minmax(0, 1fr); align-items: start; }
+.sidebar {
+  position: sticky;
+  top: var(--navbar-h);
+  height: calc(100vh - var(--navbar-h));
+  overflow-y: auto;
+  padding: 1.25rem 0.75rem 1.75rem;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--line);
+  font-size: 0.82rem;
+}
+.sidebar-group { margin-bottom: 1.75rem; }
+.sidebar-heading {
+  margin: 0.2rem 0 0.4rem 0.6rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.page-toc { list-style: none; margin: 0; padding: 0; }
+.page-toc ul { list-style: none; margin: 0; padding-left: 0.85rem; }
+.page-toc li { margin: 0.15rem 0; }
+.page-toc a {
+  display: block;
+  padding: 0.18rem 0.6rem;
+  color: var(--dim);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+.page-toc a:hover { color: var(--accent); text-decoration: none; }
+.page-toc a.active { color: var(--accent); font-weight: 600; }
+.sidebar-mask { display: none; }
+
+/* ---- content ---- */
+.content {
+  min-width: 0;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 1.75rem 2rem 3.5rem;
+  overflow-wrap: break-word;
+}
+.content h1 { font-size: 1.85rem; line-height: 1.3; margin: 0 0 0.8rem; }
+.content h2 {
+  font-size: 1.35rem;
+  line-height: 1.35;
+  margin: 2rem 0 0.75rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--line);
+}
+.content h3 { font-size: 1.1rem; margin: 1.5rem 0 0.6rem; }
+.content h1, .content h2, .content h3 { font-weight: 600; }
+.content h1, .content h2, .content h3 { scroll-margin-top: calc(var(--navbar-h) + 0.75rem); }
+.content p { margin: 0.8rem 0; }
+.content ul, .content ol { margin: 0.8rem 0; padding-left: 1.4rem; }
+.content li { margin: 0.25rem 0; }
+.content strong { font-weight: 600; color: var(--strong); }
+.content img { max-width: 100%; }
+code {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  color: var(--code-text);
+  background: var(--panel);
+  padding: 0.2rem 0.4rem;
+  border-radius: 3px;
+}
+pre {
+  position: relative;
+  margin: 0.9rem 0;
+  padding: 1rem 1.25rem;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: auto;
+}
+pre code {
+  display: block;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--code-text);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  white-space: pre;
+}
+pre.output { background: var(--out-bg); border-color: var(--accent-dim); }
+pre.output code { color: var(--out-text); }
+pre .copy {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.15rem 0.45rem;
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  color: var(--dim);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+pre:hover .copy { opacity: 1; }
+pre .copy:hover { color: var(--accent); }
+table { width: 100%; border-collapse: collapse; margin: 0.9rem 0; font-size: 0.8rem; }
+th, td { border: 1px solid var(--line); padding: 0.5em 0.8em; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+blockquote {
+  margin: 1rem 0;
+  padding: 0.2rem 0.9rem;
+  border-left: 0.2rem solid var(--line);
+  color: var(--dim);
+}
+hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
+.header-anchor {
+  float: left;
+  margin-left: -1em;
+  color: var(--accent);
+  opacity: 0;
+  text-decoration: none;
+}
+.content h2:hover .header-anchor, .content h3:hover .header-anchor { opacity: 1; text-decoration: none; }
+.page-footer {
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 0.75rem;
+}
+.page-footer p { margin: 0.25rem 0; }
+
+@media (max-width: 900px) {
+  .nav-links { display: none; }
+  .menu-toggle { display: inline-flex; }
+  .navbar { padding: 0 1rem; gap: 0.6rem; }
+  .site-name { font-size: 1.05rem; }
+  .page { grid-template-columns: 1fr; }
+  .sidebar {
+    position: fixed;
+    top: var(--navbar-h);
+    left: 0;
+    width: 80%;
+    max-width: 20rem;
+    height: calc(100vh - var(--navbar-h));
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    z-index: 30;
+    box-shadow: 2px 0 8px rgba(0, 0, 0, 0.12);
+  }
+  body.sidebar-open .sidebar { transform: none; }
+  .sidebar-mask {
+    display: none;
+    position: fixed;
+    inset: var(--navbar-h) 0 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 25;
+  }
+  body.sidebar-open .sidebar-mask { display: block; }
+  .content { padding: 1.25rem 1rem 2.5rem; }
+  .content h1 { font-size: 1.6rem; }
+  table { display: block; overflow-x: auto; }
+  th, td { overflow-wrap: anywhere; }
+}
+
+.sidebar-sections { margin-bottom: 0.5rem; }
+.sidebar-sections a { font-size: 0.79rem; }
+
+/* ---- API reference ---- */
+html:has(.api-content) { scroll-behavior: auto; }
+.content.api-content { width: 100%; min-width: 0; max-width: 1080px; margin: 0 auto; }
+@media (max-width: 900px) {
+  html:has(.api-content) .page { grid-template-columns: minmax(0, 1fr); }
+}
+.sidebar-sections a.active { font-weight: 600; }
+.api-filter-box { margin: 0 0 0.9rem 0; padding: 0 0.35rem; }
+.api-filter-input, .api-search-input {
+  width: 100%; padding: 0.5rem 0.7rem; font: inherit; font-size: 0.85rem;
+  color: var(--text); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 6px; outline: none;
+}
+.api-filter-input:focus, .api-search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-dim); }
+.api-filter-count { font-size: 0.72rem; color: var(--dim); margin: 0.35rem 0 0; min-height: 1em; }
+.sidebar-details { margin: 0.5rem 0 0; }
+.sidebar-details summary { cursor: pointer; color: var(--dim); font-size: 0.78rem; padding: 0.2rem 0.6rem; }
+.sidebar-details ul { list-style: none; padding: 0.2rem 0 0 0.5rem; margin: 0; max-height: 22rem; overflow-y: auto; }
+.sidebar-details li { margin: 0; }
+.sidebar-details a { display: block; padding: 0.15rem 0.55rem; font-size: 0.74rem; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar-details a:hover, .sidebar-details a.active { color: var(--accent); text-decoration: none; }
+.api-hero { padding: 0.25rem 0 1rem; }
+.api-hero h1 { margin-bottom: 0.5rem; }
+.api-lead { font-size: 0.95rem; color: var(--dim); max-width: 50rem; }
+.api-big-search { margin: 1.2rem 0 0.4rem; position: relative; }
+.api-big-search .api-search-input { font-size: 1rem; padding: 0.8rem 1rem; background: var(--panel); }
+.api-search-results { margin: 0.6rem 0 1.4rem; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.api-search-results:empty { display: none; }
+.api-search-hit { display: flex; align-items: baseline; gap: 0.65rem; padding: 0.55rem 0.85rem; border-bottom: 1px solid var(--line); color: var(--text); }
+.api-search-hit:last-child { border-bottom: none; }
+.api-search-hit:hover { background: var(--panel); text-decoration: none; }
+.api-search-hit code { background: none; padding: 0; color: var(--text); font-weight: 600; flex-shrink: 0; }
+.api-search-hit .hit-kind { font-size: 0.68rem; color: var(--accent); border: 1px solid var(--accent-dim); border-radius: 4px; padding: 0 0.35rem; white-space: nowrap; }
+.api-search-hit .hit-summary { color: var(--dim); font-size: 0.76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.api-hint { color: var(--dim); font-size: 0.78rem; margin: 0.4rem 0 1rem; }
+.api-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0.85rem; margin: 1rem 0 1.6rem; }
+.api-pkg-card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; padding: 0.9rem 1rem; background: var(--bg); transition: border-color 120ms; }
+.api-pkg-card:hover { border-color: var(--accent); text-decoration: none; }
+.api-pkg-card .pkg-title { font-family: var(--mono); font-weight: 700; font-size: 0.98rem; color: var(--text); }
+.api-pkg-card .pkg-summary { color: var(--dim); font-size: 0.78rem; line-height: 1.5; margin: 0.45rem 0 0.6rem; flex: 1; }
+.api-pkg-card .pkg-stats { color: var(--dim); font-size: 0.7rem; }
+.api-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-left: 0.2rem; vertical-align: middle; }
+.badge { display: inline-block; font-family: var(--sans); font-size: 0.66rem; font-weight: 600; line-height: 1.5; padding: 0.05rem 0.42rem; border-radius: 4px; background: var(--panel); color: var(--dim); border: 1px solid var(--line); white-space: nowrap; }
+.badge-struct { color: var(--accent); border-color: var(--accent-dim); background: var(--out-bg); }
+.badge-class { color: #7c5cfc; border-color: rgba(124, 92, 252, 0.3); }
+.badge-target { font-family: var(--mono); font-weight: 500; }
+.badge-note { font-weight: 400; }
+.api-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.4rem 0 0.8rem; color: var(--dim); font-size: 0.78rem; }
+.api-meta-row code { font-size: 0.78rem; }
+.api-card { border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.2rem; margin: 0.9rem 0; background: var(--bg); scroll-margin-top: calc(var(--navbar-h) + 1rem); }
+.api-card[hidden], .api-type-block[hidden], .api-kind-group[hidden] { display: none !important; }
+.api-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.45rem; }
+.api-card h4 { margin: 0; font-size: 1rem; font-weight: 600; font-family: var(--mono); scroll-margin-top: calc(var(--navbar-h) + 1rem); overflow-wrap: anywhere; }
+.api-card h4 .owner-name { color: var(--dim); font-weight: 500; }
+.api-type-head h3, .api-type-card h4 { font-size: 1.08rem; }
+.api-signature { margin: 0.55rem 0 0.75rem; padding: 0.65rem 0.85rem; background: var(--sunk); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 6px; overflow-x: auto; font-family: var(--mono); font-size: 0.8rem; line-height: 1.6; white-space: pre; color: var(--code-text); }
+.type-ref { color: var(--accent); text-decoration: none; font-weight: 500; }
+.type-ref:hover { text-decoration: underline; }
+.api-return { margin: 0.55rem 0; font-size: 0.86rem; }
+.api-return .ret-label { font-weight: 600; color: var(--strong); margin-right: 0.45rem; }
+.api-return-note { display: block; color: var(--dim); font-size: 0.78rem; margin-top: 0.25rem; }
+.api-table { font-size: 0.8rem; }
+.api-table code { white-space: nowrap; }
+.api-table td p { margin: 0.1rem 0; }
+.api-muted { color: var(--dim); font-size: 0.8rem; }
+.api-usage-title { font-size: 0.76rem; font-weight: 600; color: var(--dim); text-transform: uppercase; letter-spacing: 0.04em; margin: 0.85rem 0 0.25rem; }
+.api-card pre { margin: 0.45rem 0 0.2rem; }
+.api-subtle-block { border-left: 2px solid var(--line); padding-left: 0.9rem; margin: 0.9rem 0; }
+.api-methods-heading { margin: 1.3rem 0 0.4rem; font-size: 0.95rem; font-weight: 600; color: var(--dim); }
+.api-kind-group { margin-bottom: 1.8rem; }
+.api-kind-group > h3 { scroll-margin-top: calc(var(--navbar-h) + 0.8rem); }
+.api-type-block { margin-bottom: 1.5rem; }
+.api-module-head { margin-top: 2.4rem; padding-top: 0.8rem; border-top: 2px solid var(--line); }
+.api-module-head:first-of-type { border-top: none; }
+details.real-examples { margin: 0.6rem 0 0.2rem; font-size: 0.8rem; }
+details.real-examples summary { cursor: pointer; color: var(--accent); font-weight: 500; }
+details.real-examples .ex-source { font-size: 0.72rem; color: var(--dim); margin: 0.6rem 0 0.2rem; }
+details.api-doc-notes { margin: 0.5rem 0; }
+details.api-doc-notes summary { cursor: pointer; color: var(--accent); font-size: 0.8rem; }
+.api-doc-prose { font-size: 0.86rem; line-height: 1.65; }
+.api-doc-prose p { margin: 0.45rem 0; }
+.api-doc-prose ul, .api-doc-prose ol { margin: 0.4rem 0; }
+.api-providers { font-size: 0.78rem; color: var(--dim); margin: 0.6rem 0; line-height: 1.8; }
+.api-providers a { font-family: var(--mono); font-size: 0.74rem; margin-right: 0.35rem; }
+.api-source-link { font-size: 0.72rem; color: var(--dim); white-space: nowrap; font-weight: 400; font-family: var(--sans); }
+.api-source-link:hover { color: var(--accent); }
+.page-toc .api-toc-type { font-family: var(--mono); font-size: 0.73rem; }
+@media (max-width: 900px) {
+  .api-grid { grid-template-columns: 1fr; }
+  .api-search-hit .hit-summary { display: none; }
+}
+</style>
+</head>
+<body>
+<header class="navbar">
+  <button class="menu-toggle" type="button" aria-label="Menu" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+  </button>
+  <a class="site-name" href="/">emo<span>.docs</span></a>
+  <nav class="nav-links"><a class="nav-link" href="/">Overview</a><a class="nav-link" href="/intro/">Language</a><a class="nav-link active" href="/api/">API Reference</a><a class="nav-link" href="/stdlib/">Stdlib Guide</a><a class="nav-link" href="/guides/emo-ui/intro">EmoUI</a></nav>
+  <div class="nav-controls">
+    <div class="lang-toggle" role="group" aria-label="Language"><span class="lang active" aria-current="true">EN</span><a class="lang" href="/zh/api/syscall/">中文</a></div>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme" data-label-light="Switch to light theme" data-label-dark="Switch to dark theme">
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+    <a class="github-link" href="https://github.com/emo-lang/emo" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+    </a>
+  </div>
+</header>
+<div class="page">
+  <aside class="sidebar" id="sidebar">
+    <div class="api-filter-box"><input class="api-filter-input" type="search" data-api-page-filter placeholder="Filter symbols…" aria-label="Filter on this page"><p class="api-filter-count"></p></div><ul class="page-toc"><li><a href="#module-syscall">syscall</a></li></ul><details class="sidebar-details"><summary>Packages (43)</summary><ul><li><a href="/api/base64/">base64</a></li><li><a href="/api/bufio/">bufio</a></li><li><a href="/api/bytes/">bytes</a></li><li><a href="/api/canvas/">canvas</a></li><li><a href="/api/config/">config</a></li><li><a href="/api/crypto/">crypto</a></li><li><a href="/api/csv/">csv</a></li><li><a href="/api/dom/">dom</a></li><li><a href="/api/dotenv/">dotenv</a></li><li><a href="/api/fastmath/">fastmath</a></li><li><a href="/api/file/">file</a></li><li><a href="/api/float/">float</a></li><li><a href="/api/gc/">gc</a></li><li><a href="/api/hex/">hex</a></li><li><a href="/api/http/">http</a></li><li><a href="/api/httpd/">httpd</a></li><li><a href="/api/io/">io</a></li><li><a href="/api/json/">json</a></li><li><a href="/api/lexer/">lexer</a></li><li><a href="/api/math/">math</a></li><li><a href="/api/net/">net</a></li><li><a href="/api/os/">os</a></li><li><a href="/api/playwright/">playwright</a></li><li><a href="/api/plot/">plot</a></li><li><a href="/api/postgres/">postgres</a></li><li><a href="/api/quad/">quad</a></li><li><a href="/api/rand/">rand</a></li><li><a href="/api/slog/">slog</a></li><li><a href="/api/sql/">sql</a></li><li><a href="/api/sqlite3/">sqlite3</a></li><li><a href="/api/sync/">sync</a></li><li><a class="active" href="/api/syscall/">syscall</a></li><li><a href="/api/template/">template</a></li><li><a href="/api/term/">term</a></li><li><a href="/api/time/">time</a></li><li><a href="/api/toml/">toml</a></li><li><a href="/api/uuid/">uuid</a></li><li><a href="/api/valkey/">valkey</a></li><li><a href="/api/wasm/">wasm</a></li><li><a href="/api/wayland/">wayland</a></li><li><a href="/api/websocket/">websocket</a></li><li><a href="/api/xml/">xml</a></li><li><a href="/api/yaml/">yaml</a></li></ul></details><div class="sidebar-group"><p class="sidebar-heading">Documentation</p><ul class="page-toc sidebar-sections"><li><a class="" href="/intro/">Language reference</a></li><li><a class="" href="/lang/">Core types guide</a></li><li><a class="active" href="/api/">API Reference</a></li><li><a class="" href="/stdlib/">Stdlib guides</a></li><li><a class="" href="/guides/tour/">Language tour</a></li><li><a class="" href="/guides/emo-ui/intro">EmoUI guide</a></li></ul></div>
+  </aside>
+  <div class="sidebar-mask"></div>
+  <main class="content api-content">
+<div class="api-hero" id="package-overview"><h1><code>syscall</code> — API Reference</h1><div class="api-meta-row"><div class="api-badges"><span class="badge">Version 0.1.0</span><span class="badge badge-target">riscv64</span></div></div><p class="api-muted">Dependencies: None (self-contained)</p><p><a href="/stdlib/syscall/"><strong>Usage guide →</strong></a></p><p class="api-hint">Signatures, field types, parameter types, and return types are extracted from the compiler AST and checked by Emo_check; source links point to the exact declaration line.</p><div class="api-doc-prose"><p>The EmoOS gate's user side: the typed Emo surface over the machine's raw <code>ecall</code>, and the only thing a user program sees of the kernel boundary. This is not the hosted <code>os</code> — it answers to the EmoOS kernel, and it admits the <code>riscv64</code> target alone (<code>targets = ["riscv64"]</code>). The ABI contract — the crossing, the validation, and the answer convention — is the kernel's <a href="../../projects/emo-os/docs/syscalls.md"><code>projects/emo-os/docs/syscalls.md</code></a>; this page covers the package's names and what each answers.</p></div><div class="api-meta-row"><strong>package.emo</strong></div><pre><code class="language-emo">deps {
+  &quot;syscall&quot; = &quot;0.1.0&quot;
+}</code></pre><div class="api-meta-row"><strong>import</strong></div><pre><code class="language-emo">import &quot;syscall&quot;</code></pre></div><section class="api-module"><div class="api-module-head"><h2 id="module-syscall">syscall <span class="api-muted">(Package entry module)</span></h2><details class="api-doc-notes" open><summary>Module notes</summary><div class="api-doc-prose"><p>The gate's user side (EmoOS T4.3, T4.4): the typed Emo surface over
+the raw ecall — the only thing a user program sees of the kernel
+boundary. This package is not the hosted <code>os</code>: it answers to the
+EmoOS kernel, and it admits the riscv64 target alone. The contract
+is the kernel's docs/syscalls.md — the verb in a7, six words beside
+it, one answer back: &gt;= 0 the payload, &lt; 0 the refusal's reason. The
+raw ecall lives in these bodies and nowhere else a user program
+writes.</p></div></details></div><section class="api-kind-group" id="sec-syscall-functions-group"><h3 id="sec-syscall-functions">Functions (55)</h3><article class="api-card api-entry" id="fn-syscall-exit" data-search="syscall.exit exit void the calling process ends. the root&#x27;s exit ends the machine; a
+spawned process&#x27;s exit answers its parent&#x27;s wait. never returns. code int64"><div class="api-card-head"><h4>exit</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L12" target="_blank" rel="noopener noreferrer">L12</a></div></div><div class="api-signature"><code>def exit(code <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The calling process ends. The root's exit ends the machine; a
+spawned process's exit answers its parent's wait. Never returns.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code"><a class="type-ref" href="/api/core/#type-void">Void</a></code></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>code</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+syscall.exit(1)</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-write" data-search="syscall.write write (r, int64) the len bytes at buf ride the kernel&#x27;s console. the answer is
+(r.ok, the byte count), or (r.error, why) by the error convention —
+the gate&#x27;s refusal reasons (2 buf&#x27;s range outside the caller&#x27;s
+memory, 3 the memory there not writable, 4 len out of range, 5 the
+kernel out of a resource) as the message that names it. buf int64 len int64"><div class="api-card-head"><h4>write</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L21" target="_blank" rel="noopener noreferrer">L21</a></div></div><div class="api-signature"><code>def write(buf <a class="type-ref" href="/api/core/#type-int64">Int64</a>, len <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The len bytes at buf ride the kernel's console. The answer is
+(R.ok, the byte count), or (R.error, why) by the error convention —
+the gate's refusal reasons (2 buf's range outside the caller's
+memory, 3 the memory there not writable, 4 len out of range, 5 the
+kernel out of a resource) as the message that names it.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>buf</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>len</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.write(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-read" data-search="syscall.read read int64 the next byte from the console, blocking until one exists. the byte
+is 0..255."><div class="api-card-head"><h4>read</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L31" target="_blank" rel="noopener noreferrer">L31</a></div></div><div class="api-signature"><code>def read() <a class="type-ref" href="/api/core/#type-int64">Int64</a></code></div><div class="api-doc-prose"><p>The next byte from the console, blocking until one exists. The byte
+is 0..255.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code"><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></div><p class="api-muted">Takes no parameters.</p><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+const result = syscall.read()</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-input-read" data-search="syscall.input_read input_read int64 the next event of the machine&#x27;s merged input stream (emoos t8.3,
+the desktop segment&#x27;s first verb), blocking until one exists. the
+answer packs the event into one word: the type in bits 48..63 (the
+device&#x27;s own event types — 0 the separator, 1 a key, 2 a relative
+move, 3 an absolute one — and 0x454d the machine&#x27;s byte event), the
+code in bits 32..47, the value in bits 0..31. the stream merges the
+virtio-input device&#x27;s events with the serial console&#x27;s bytes, the
+bytes first; one reader at a time."><div class="api-card-head"><h4>input_read</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L43" target="_blank" rel="noopener noreferrer">L43</a></div></div><div class="api-signature"><code>def input_read() <a class="type-ref" href="/api/core/#type-int64">Int64</a></code></div><div class="api-doc-prose"><p>The next event of the machine's merged input stream (EmoOS T8.3,
+the desktop segment's first verb), blocking until one exists. The
+answer packs the event into one word: the type in bits 48..63 (the
+device's own event types — 0 the separator, 1 a key, 2 a relative
+move, 3 an absolute one — and 0x454D the machine's byte event), the
+code in bits 32..47, the value in bits 0..31. The stream merges the
+virtio-input device's events with the serial console's bytes, the
+bytes first; one reader at a time.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code"><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></div><p class="api-muted">Takes no parameters.</p><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+const result = syscall.input_read()</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-present" data-search="syscall.present present (r, int64) the desktop segment&#x27;s commit (emoos t8.4): the buffer the grant
+names lands whole — the damage rect (x, y, w, h) is what the device
+takes and what the scanout shows, the transfer and the flush both
+complete before the answer. the grant id 0 is the screen carve&#x27;s —
+the caller must be the holder the kernel&#x27;s authorization table
+names (reason 3 otherwise); a grant id the table does not hold is
+reason 4 until the window grants land; a rect outside the display,
+or empty, reason 4 as well. answers (r.ok, 0) or (r.error, why). grant int64 x int64 y int64 w int64 h int64"><div class="api-card-head"><h4>present</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L55" target="_blank" rel="noopener noreferrer">L55</a></div></div><div class="api-signature"><code>def present(grant <a class="type-ref" href="/api/core/#type-int64">Int64</a>, x <a class="type-ref" href="/api/core/#type-int64">Int64</a>, y <a class="type-ref" href="/api/core/#type-int64">Int64</a>, w <a class="type-ref" href="/api/core/#type-int64">Int64</a>, h <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The desktop segment's commit (EmoOS T8.4): the buffer the grant
+names lands whole — the damage rect (x, y, w, h) is what the device
+takes and what the scanout shows, the transfer and the flush both
+complete before the answer. The grant id 0 is the screen carve's —
+the caller must be the holder the kernel's authorization table
+names (reason 3 otherwise); a grant id the table does not hold is
+reason 4 until the window grants land; a rect outside the display,
+or empty, reason 4 as well. Answers (R.ok, 0) or (R.error, why).</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>grant</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>x</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>y</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>w</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>h</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.present(1, 1, 1, 1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-output-info" data-search="syscall.output_info output_info (r, int64) the desktop segment&#x27;s enumeration (emoos t8.4): the index-th
+output&#x27;s rectangle, packed (the width in bits 32..63, the height in
+bits 0..31). an index no output answers is (r.error, &quot;bad
+argument&quot;) — one display is the first answer, not the only shape. index int64"><div class="api-card-head"><h4>output_info</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L67" target="_blank" rel="noopener noreferrer">L67</a></div></div><div class="api-signature"><code>def output_info(index <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The desktop segment's enumeration (EmoOS T8.4): the index-th
+output's rectangle, packed (the width in bits 32..63, the height in
+bits 0..31). An index no output answers is (R.error, "bad
+argument") — one display is the first answer, not the only shape.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>index</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.output_info(0) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-win-new" data-search="syscall.win_new win_new (r, int64) a window buffer of the given size (emoos t8.5, verb 13): a
+contiguous run of the allocator&#x27;s blocks, mapped into this process&#x27;s
+own table at the identity of its physical addresses, owned by the
+grant the answer names. the answer packs the buffer&#x27;s location above
+the grant id: the base&#x27;s frame number in bits 32..63 — the byte
+address this program paints is it shifted left by 12 (the frame
+number keeps the word&#x27;s sign bit true) — and the grant id in bits
+0..31; the id is what present and win_close name the buffer by.
+(r.error, &quot;the kernel is out of a resource&quot;) when the machine
+cannot back the run or the table has no row left; &quot;bad argument&quot;
+for a size past a window&#x27;s bound. w int64 h int64"><div class="api-card-head"><h4>win_new</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L86" target="_blank" rel="noopener noreferrer">L86</a></div></div><div class="api-signature"><code>def win_new(w <a class="type-ref" href="/api/core/#type-int64">Int64</a>, h <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>A window buffer of the given size (EmoOS T8.5, verb 13): a
+contiguous run of the allocator's blocks, mapped into this process's
+own table at the identity of its physical addresses, owned by the
+grant the answer names. The answer packs the buffer's location above
+the grant id: the base's frame number in bits 32..63 — the byte
+address this program paints is it shifted left by 12 (the frame
+number keeps the word's sign bit true) — and the grant id in bits
+0..31; the id is what present and win_close name the buffer by.
+(R.error, "the kernel is out of a resource") when the machine
+cannot back the run or the table has no row left; "bad argument"
+for a size past a window's bound.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>w</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>h</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.win_new(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-win-close" data-search="syscall.win_close win_close (r, int64) the window buffer&#x27;s release (emoos t8.5, verb 14): the run back to
+the allocator, the grant gone. closing a grant this process does not
+own is (r.error, &quot;not writable&quot;); an id no grant holds is &quot;bad
+argument&quot;. grant int64"><div class="api-card-head"><h4>win_close</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L98" target="_blank" rel="noopener noreferrer">L98</a></div></div><div class="api-signature"><code>def win_close(grant <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The window buffer's release (EmoOS T8.5, verb 14): the run back to
+the allocator, the grant gone. Closing a grant this process does not
+own is (R.error, "not writable"); an id no grant holds is "bad
+argument".</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>grant</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.win_close(1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-win-focus" data-search="syscall.win_focus win_focus (r, int64) the compositor&#x27;s focus (emoos t8.6, verb 15): the stack records the
+window as the focused one — the input routing the focus will drive
+is the desktop side&#x27;s. the owner and the id are the gate&#x27;s checks. grant int64"><div class="api-card-head"><h4>win_focus</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L109" target="_blank" rel="noopener noreferrer">L109</a></div></div><div class="api-signature"><code>def win_focus(grant <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The compositor's focus (EmoOS T8.6, verb 15): the stack records the
+window as the focused one — the input routing the focus will drive
+is the desktop side's. The owner and the id are the gate's checks.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>grant</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.win_focus(1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-win-move" data-search="syscall.win_move win_move (r, int64) the compositor&#x27;s move (emoos t8.6, verb 16): the position the
+composition blits the window&#x27;s frame at. the x rides the blit&#x27;s
+word granularity (even, or &quot;bad argument&quot;); the bounds against the
+display&#x27;s mode are the compositor&#x27;s to judge (&quot;bad argument&quot;
+outside). grant int64 x int64 y int64"><div class="api-card-head"><h4>win_move</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L122" target="_blank" rel="noopener noreferrer">L122</a></div></div><div class="api-signature"><code>def win_move(grant <a class="type-ref" href="/api/core/#type-int64">Int64</a>, x <a class="type-ref" href="/api/core/#type-int64">Int64</a>, y <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The compositor's move (EmoOS T8.6, verb 16): the position the
+composition blits the window's frame at. The x rides the blit's
+word granularity (even, or "bad argument"); the bounds against the
+display's mode are the compositor's to judge ("bad argument"
+outside).</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>grant</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>x</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>y</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.win_move(1, 1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-win-role" data-search="syscall.win_role win_role (r, int64) the surface&#x27;s role (emoos t8.13, verb 17 — the desktop protocol&#x27;s
+third seam): the window buffer the grant names becomes a surface of
+that role on the compositor&#x27;s stack — 0 a toplevel, 1 a popup, 2 a
+subsurface, 3 a panel — and the stack&#x27;s verbs and the present act on
+surfaces alone: a buffer with no role declared meets &quot;bad argument&quot;
+at all of them. toplevel is the role the compositor implements; the
+other three are refused with &quot;bad argument&quot; too, by their number —
+the caller, who chose the role, is the one to name it — as is a role
+past the vocabulary, or a second declaration for one surface. a full
+stack is &quot;the kernel is out of a resource&quot;. grant int64 role int64"><div class="api-card-head"><h4>win_role</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L140" target="_blank" rel="noopener noreferrer">L140</a></div></div><div class="api-signature"><code>def win_role(grant <a class="type-ref" href="/api/core/#type-int64">Int64</a>, role <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The surface's role (EmoOS T8.13, verb 17 — the desktop protocol's
+third seam): the window buffer the grant names becomes a surface of
+that role on the compositor's stack — 0 a toplevel, 1 a popup, 2 a
+subsurface, 3 a panel — and the stack's verbs and the present act on
+surfaces alone: a buffer with no role declared meets "bad argument"
+at all of them. Toplevel is the role the compositor implements; the
+other three are refused with "bad argument" too, by their number —
+the caller, who chose the role, is the one to name it — as is a role
+past the vocabulary, or a second declaration for one surface. A full
+stack is "the kernel is out of a resource".</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>grant</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>role</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.win_role(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-input-info" data-search="syscall.input_info input_info (r, int64) the pointer devices&#x27; enumeration (emoos t8.13, verb 18): the index-th
+pointer&#x27;s axes — the maxima the device&#x27;s own config states, the x&#x27;s
+in bits 32..63 and the y&#x27;s in bits 0..31 — the range a program scales
+the stream&#x27;s absolute reports to the display by, as the compositor
+scales its cursor. an index no device answers is (r.error, &quot;bad
+argument&quot;) — one pointer is the first answer, not the only shape. index int64"><div class="api-card-head"><h4>input_info</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L154" target="_blank" rel="noopener noreferrer">L154</a></div></div><div class="api-signature"><code>def input_info(index <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The pointer devices' enumeration (EmoOS T8.13, verb 18): the index-th
+pointer's axes — the maxima the device's own config states, the X's
+in bits 32..63 and the Y's in bits 0..31 — the range a program scales
+the stream's absolute reports to the display by, as the compositor
+scales its cursor. An index no device answers is (R.error, "bad
+argument") — one pointer is the first answer, not the only shape.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>index</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.input_info(0) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-win-parent" data-search="syscall.win_parent win_parent (r, int64) the parent binding (emoos t8.15, verb 19, emo-desktop a9.3): a popup
+or a subsurface declares the toplevel it hangs from — its position
+is the parent&#x27;s from then on, its own coordinates relative, the
+walk painting it immediately above its parent, the parent&#x27;s death
+taking it too. the caller must own both grants; a panel or a
+toplevel takes no parent, and a parent that is no live toplevel is
+the compositor&#x27;s refusal. grant int64 parent int64"><div class="api-card-head"><h4>win_parent</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L169" target="_blank" rel="noopener noreferrer">L169</a></div></div><div class="api-signature"><code>def win_parent(grant <a class="type-ref" href="/api/core/#type-int64">Int64</a>, parent <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The parent binding (EmoOS T8.15, verb 19, emo-desktop A9.3): a popup
+or a subsurface declares the toplevel it hangs from — its position
+is the parent's from then on, its own coordinates relative, the
+walk painting it immediately above its parent, the parent's death
+taking it too. The caller must own both grants; a panel or a
+toplevel takes no parent, and a parent that is no live toplevel is
+the compositor's refusal.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>grant</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>parent</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.win_parent(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-win-format" data-search="syscall.win_format win_format (r, int64) the buffer&#x27;s format (emoos t8.15, verb 20, emo-desktop a9.3): the
+negotiation&#x27;s field — the caller names the pixel format it painted,
+the gate records it on the row. xrgb8888 (0) is the first accepted
+value; a format the compositor does not carry is refused by its
+number. grant int64 format int64"><div class="api-card-head"><h4>win_format</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L182" target="_blank" rel="noopener noreferrer">L182</a></div></div><div class="api-signature"><code>def win_format(grant <a class="type-ref" href="/api/core/#type-int64">Int64</a>, format <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The buffer's format (EmoOS T8.15, verb 20, emo-desktop A9.3): the
+negotiation's field — the caller names the pixel format it painted,
+the gate records it on the row. XRGB8888 (0) is the first accepted
+value; a format the compositor does not carry is refused by its
+number.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>grant</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>format</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.win_format(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-win-scale" data-search="syscall.win_scale win_scale (r, int64) the surface&#x27;s scale (emoos t8.15, verb 21, emo-desktop a9.3): the
+negotiation&#x27;s other field — the scale the compositor&#x27;s walk honors
+when it carries the buffer. scale 1 was the first accepted value;
+the values grow under it now (emo-desktop a16.4, emoos t10.4): a
+whole number past one carries the buffer at that multiple, nearest
+neighbor — the maximize the desktop&#x27;s windows speak, the repaint
+riding the move paired beside it. a scale below 1 is &quot;bad argument&quot;. grant int64 scale int64"><div class="api-card-head"><h4>win_scale</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L197" target="_blank" rel="noopener noreferrer">L197</a></div></div><div class="api-signature"><code>def win_scale(grant <a class="type-ref" href="/api/core/#type-int64">Int64</a>, scale <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The surface's scale (EmoOS T8.15, verb 21, emo-desktop A9.3): the
+negotiation's other field — the scale the compositor's walk honors
+when it carries the buffer. Scale 1 was the first accepted value;
+the values grow under it now (emo-desktop A16.4, EmoOS T10.4): a
+whole number past one carries the buffer at that multiple, nearest
+neighbor — the maximize the desktop's windows speak, the repaint
+riding the move paired beside it. A scale below 1 is "bad argument".</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>grant</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>scale</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.win_scale(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-win-shape" data-search="syscall.win_shape win_shape (r, int64) the shape&#x27;s words (emo-desktop m30, verb 33, a30.2): the radius and
+the softness the compositor&#x27;s mask and shadow wear — the toplevels&#x27;
+10 and 16 the rows carry unset, zero the radius the bare rectangle,
+zero the softness the mask alone. the shape binds at its
+declaration; the second call is the argument refusal. grant int64 radius int64 softness int64"><div class="api-card-head"><h4>win_shape</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L210" target="_blank" rel="noopener noreferrer">L210</a></div></div><div class="api-signature"><code>def win_shape(grant <a class="type-ref" href="/api/core/#type-int64">Int64</a>, radius <a class="type-ref" href="/api/core/#type-int64">Int64</a>, softness <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The shape's words (emo-desktop M30, verb 33, A30.2): the radius and
+the softness the compositor's mask and shadow wear — the toplevels'
+10 and 16 the rows carry unset, zero the radius the bare rectangle,
+zero the softness the mask alone. The shape binds at its
+declaration; the second call is the argument refusal.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>grant</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>radius</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>softness</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.win_shape(1, 1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-win-resize" data-search="syscall.win_resize win_resize (r, int64) the window&#x27;s resize (emo-desktop m39, emoos t20.1, verb 70): the
+toplevel&#x27;s new run — the compositor takes it, swaps the stack
+entry&#x27;s run, remaps this process&#x27;s table, marks the old rect and
+the new the damage, composes, and answers the win_new-shaped pair:
+the new base&#x27;s frame number in bits 32..63 (the byte address this
+program paints is it shifted left by 12) above this window&#x27;s grant
+id — the grant the surface keeps, the buffer&#x27;s contents not. the
+fresh run goes out blank (win_new&#x27;s own rule): the client repaints,
+its first present the new size&#x27;s own, and the resize event (0x5253
+&quot;rs&quot;) rides the merged stream to this process&#x27;s next read — the
+grant in the code field, the new size packed w above h in the
+value. the size&#x27;s halves pin at sixteen bits each — the event&#x27;s
+packing&#x27;s own — and win_new&#x27;s product bound stands. (r.error, &quot;not
+writable&quot;) for a grant this process does not own; &quot;bad argument&quot;
+for the sizes, for a surface whose role takes no resize (the
+toplevels&#x27; own — a popup&#x27;s, a subsurface&#x27;s, a panel&#x27;s own refused
+by its role), and for an id no grant holds. grant int64 w int64 h int64"><div class="api-card-head"><h4>win_resize</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L235" target="_blank" rel="noopener noreferrer">L235</a></div></div><div class="api-signature"><code>def win_resize(grant <a class="type-ref" href="/api/core/#type-int64">Int64</a>, w <a class="type-ref" href="/api/core/#type-int64">Int64</a>, h <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The window's resize (emo-desktop M39, EmoOS T20.1, verb 70): the
+toplevel's new run — the compositor takes it, swaps the stack
+entry's run, remaps this process's table, marks the old rect and
+the new the damage, composes, and answers the win_new-shaped pair:
+the new base's frame number in bits 32..63 (the byte address this
+program paints is it shifted left by 12) above this window's grant
+id — the grant the surface keeps, the buffer's contents not. The
+fresh run goes out blank (win_new's own rule): the client repaints,
+its first present the new size's own, and the resize event (0x5253
+"RS") rides the merged stream to this process's next read — the
+grant in the code field, the new size packed w above h in the
+value. The size's halves pin at sixteen bits each — the event's
+packing's own — and win_new's product bound stands. (R.error, "not
+writable") for a grant this process does not own; "bad argument"
+for the sizes, for a surface whose role takes no resize (the
+toplevels' own — a popup's, a subsurface's, a panel's own refused
+by its role), and for an id no grant holds.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>grant</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>w</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>h</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.win_resize(1, 1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-win-minimize" data-search="syscall.win_minimize win_minimize (r, int64) the minimize (emo-desktop a16.3, verb 25, emoos t10.3): the toplevel
+off the compositor&#x27;s walk — the pixels the hide unmakes are the
+damage the answer&#x27;s own composition repaints, the entry kept (the
+position and the grant are the restore&#x27;s memory), the focus it held
+fallen to the window beside it. the desktop&#x27;s open (verb 26) is the
+way back. a grant that is no toplevel, or one already hidden, is
+&quot;bad argument&quot;; a grant this process does not own, &quot;not writable&quot;. grant int64"><div class="api-card-head"><h4>win_minimize</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L250" target="_blank" rel="noopener noreferrer">L250</a></div></div><div class="api-signature"><code>def win_minimize(grant <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The minimize (emo-desktop A16.3, verb 25, EmoOS T10.3): the toplevel
+off the compositor's walk — the pixels the hide unmakes are the
+damage the answer's own composition repaints, the entry kept (the
+position and the grant are the restore's memory), the focus it held
+fallen to the window beside it. The desktop's open (verb 26) is the
+way back. A grant that is no toplevel, or one already hidden, is
+"bad argument"; a grant this process does not own, "not writable".</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>grant</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.win_minimize(1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-win-desk-open" data-search="syscall.win_desk_open win_desk_open (r, int64) the desktop&#x27;s open (emo-desktop a16.3, verb 26, emoos t10.3): the
+dock tile&#x27;s word — the window owned by that pid raised to the top
+and named the focused one, the hidden one unhidden first, the
+composition&#x27;s answer carrying the reappearance whole. the caller
+must own a panel — the desktop&#x27;s strip is the authority here, not
+the window&#x27;s ownership, for the desktop names its apps by pid and
+asks after them the same way; an app calling this is &quot;not
+writable&quot;, a pid with no window &quot;bad argument&quot;. pid int64"><div class="api-card-head"><h4>win_desk_open</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L266" target="_blank" rel="noopener noreferrer">L266</a></div></div><div class="api-signature"><code>def win_desk_open(pid <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The desktop's open (emo-desktop A16.3, verb 26, EmoOS T10.3): the
+dock tile's word — the window owned by that pid raised to the top
+and named the focused one, the hidden one unhidden first, the
+composition's answer carrying the reappearance whole. The caller
+must own a panel — the desktop's strip is the authority here, not
+the window's ownership, for the desktop names its apps by pid and
+asks after them the same way; an app calling this is "not
+writable", a pid with no window "bad argument".</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>pid</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.win_desk_open(1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-notify" data-search="syscall.notify notify (r, int64) a notification raised (emo-desktop m25, emoos t11.2, verb 27): the
+title the tlen bytes at title (1 to 64) and the body the blen bytes
+at body (0 to 192) go into the notification service&#x27;s pending queue,
+which holds eight raised and not yet taken — nothing evicted, the
+full queue the resource refusal and the caller&#x27;s to retry once the
+shell has drained. the answer is (r.ok, the notification&#x27;s id), the
+service&#x27;s monotonic number — 1 or more, 0 the empty seat&#x27;s sentinel.
+both buffers are raw addresses in this program&#x27;s own memory, like
+write&#x27;s buffer; the gate checks them and the byte bounds before the
+bytes are copied into the request slot inside the trap. title int64 tlen int64 body int64 blen int64"><div class="api-card-head"><h4>notify</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L284" target="_blank" rel="noopener noreferrer">L284</a></div></div><div class="api-signature"><code>def notify(title <a class="type-ref" href="/api/core/#type-int64">Int64</a>, tlen <a class="type-ref" href="/api/core/#type-int64">Int64</a>, body <a class="type-ref" href="/api/core/#type-int64">Int64</a>, blen <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>A notification raised (emo-desktop M25, EmoOS T11.2, verb 27): the
+title the tlen bytes at title (1 to 64) and the body the blen bytes
+at body (0 to 192) go into the notification service's pending queue,
+which holds eight raised and not yet taken — nothing evicted, the
+full queue the resource refusal and the caller's to retry once the
+shell has drained. The answer is (R.ok, the notification's id), the
+service's monotonic number — 1 or more, 0 the empty seat's sentinel.
+Both buffers are raw addresses in this program's own memory, like
+write's buffer; the gate checks them and the byte bounds before the
+bytes are copied into the request slot inside the trap.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>title</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>tlen</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>body</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>blen</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.notify(1, 1, 1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-notify-take" data-search="syscall.notify_take notify_take (r, int64) a notification taken (verb 28): at most one packed notification lands
+in the cap bytes at buf and the answer is its packed size — the
+24-byte head first (the id at 0, the title&#x27;s length at 8, the body&#x27;s
+at 16), then the title&#x27;s and the body&#x27;s bytes. an empty queue answers
+(r.ok, 0), the cheap poll&#x27;s answer; a cap under the head&#x27;s 24 bytes
+is &quot;bad argument&quot;, and a cap under the first entry&#x27;s packed size is
+refused without consuming (the caller retries with a bigger buffer).
+the first taker names the notification center&#x27;s owner — the desktop
+claims it at its first take — and every later taker another pid is
+&quot;not writable&quot;, so an app&#x27;s take is the permission refusal. buf int64 cap int64"><div class="api-card-head"><h4>notify_take</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L302" target="_blank" rel="noopener noreferrer">L302</a></div></div><div class="api-signature"><code>def notify_take(buf <a class="type-ref" href="/api/core/#type-int64">Int64</a>, cap <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>A notification taken (verb 28): at most one packed notification lands
+in the cap bytes at buf and the answer is its packed size — the
+24-byte head first (the id at 0, the title's length at 8, the body's
+at 16), then the title's and the body's bytes. An empty queue answers
+(R.ok, 0), the cheap poll's answer; a cap under the head's 24 bytes
+is "bad argument", and a cap under the first entry's packed size is
+refused without consuming (the caller retries with a bigger buffer).
+The first taker names the notification center's owner — the desktop
+claims it at its first take — and every later taker another pid is
+"not writable", so an app's take is the permission refusal.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>buf</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>cap</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.notify_take(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-time" data-search="syscall.time time (r, int64) the wall clock (emo-desktop m26, emoos t12.1, verb 29): the seconds
+since the unix epoch, utc — the board&#x27;s goldfish rtc read by the gate
+itself (no service between: one register page, two loads). the answer
+is (r.ok, the seconds); the gate never refuses this verb."><div class="api-card-head"><h4>time</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L314" target="_blank" rel="noopener noreferrer">L314</a></div></div><div class="api-signature"><code>def time() (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The wall clock (emo-desktop M26, EmoOS T12.1, verb 29): the seconds
+since the Unix epoch, UTC — the board's goldfish RTC read by the gate
+itself (no service between: one register page, two loads). The answer
+is (R.ok, the seconds); the gate never refuses this verb.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><p class="api-muted">Takes no parameters.</p><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.time() {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-win-workspace" data-search="syscall.win_workspace win_workspace (r, int64) the workspace assigned (emo-desktop m27, emoos t13.2, verb 30): the
+caller&#x27;s toplevel carries another desk — off the shown one&#x27;s eye or
+onto it, the pixels the move unmakes and makes the answer&#x27;s own
+composition repaints. a desk holds four the machine&#x27;s bound; a grant
+that is no live toplevel, or a desk past the bound, is &quot;bad
+argument&quot;; a grant this process does not own, &quot;not writable&quot;. grant int64 desk int64"><div class="api-card-head"><h4>win_workspace</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L328" target="_blank" rel="noopener noreferrer">L328</a></div></div><div class="api-signature"><code>def win_workspace(grant <a class="type-ref" href="/api/core/#type-int64">Int64</a>, desk <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The workspace assigned (emo-desktop M27, EmoOS T13.2, verb 30): the
+caller's toplevel carries another desk — off the shown one's eye or
+onto it, the pixels the move unmakes and makes the answer's own
+composition repaints. A desk holds four the machine's bound; a grant
+that is no live toplevel, or a desk past the bound, is "bad
+argument"; a grant this process does not own, "not writable".</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>grant</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>desk</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.win_workspace(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-desk-show" data-search="syscall.desk_show desk_show (r, int64) the desk shown (emo-desktop m27, emoos t13.2, verb 31): the shell&#x27;s
+switch — the named desk&#x27;s windows on the display, the outgoing desk&#x27;s
+focus remembered, the incoming desk&#x27;s restored. the caller must own a
+panel (the desktop&#x27;s authority, the desktop&#x27;s open&#x27;s own rule); an
+app&#x27;s switch is &quot;not writable&quot;, a desk past the bound &quot;bad
+argument&quot;. showing the shown desk answers plainly, nothing composed. desk int64"><div class="api-card-head"><h4>desk_show</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L342" target="_blank" rel="noopener noreferrer">L342</a></div></div><div class="api-signature"><code>def desk_show(desk <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The desk shown (emo-desktop M27, EmoOS T13.2, verb 31): the shell's
+switch — the named desk's windows on the display, the outgoing desk's
+focus remembered, the incoming desk's restored. The caller must own a
+panel (the desktop's authority, the desktop's open's own rule); an
+app's switch is "not writable", a desk past the bound "bad
+argument". Showing the shown desk answers plainly, nothing composed.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>desk</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.desk_show(1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-desk-workspace" data-search="syscall.desk_workspace desk_workspace (r, int64) the desks asked (emo-desktop m27, emoos t13.2, verb 32): the packed
+word — the active desk in the low byte, the occupancy mask above it,
+a bit set while a live toplevel carries the desk (the minimized are
+alive where they are). the pager&#x27;s per-paint read, the clock&#x27;s own
+habit; the gate never refuses this verb."><div class="api-card-head"><h4>desk_workspace</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L355" target="_blank" rel="noopener noreferrer">L355</a></div></div><div class="api-signature"><code>def desk_workspace() (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The desks asked (emo-desktop M27, EmoOS T13.2, verb 32): the packed
+word — the active desk in the low byte, the occupancy mask above it,
+a bit set while a live toplevel carries the desk (the minimized are
+alive where they are). The pager's per-paint read, the clock's own
+habit; the gate never refuses this verb.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><p class="api-muted">Takes no parameters.</p><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.desk_workspace() {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-win-stack" data-search="syscall.win_stack win_stack (r, int64) the window stack&#x27;s export (emo-desktop m39&#x27;s a39.3, emoos t20.2:
+verb 72): as many 64-byte records as `cap` holds, the stack&#x27;s order
+bottom to top — grant, owner pid, absolute x, y, painted width and
+height, role, flags (bit 0 hidden, bits 8..11 the workspace). the
+shell&#x27;s read: the root pass or the wallpaper&#x27;s owner; any other
+caller is refused by name. buf int64 cap int64"><div class="api-card-head"><h4>win_stack</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L369" target="_blank" rel="noopener noreferrer">L369</a></div></div><div class="api-signature"><code>def win_stack(buf <a class="type-ref" href="/api/core/#type-int64">Int64</a>, cap <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The window stack's export (emo-desktop M39's A39.3, EmoOS T20.2:
+verb 72): as many 64-byte records as <code>cap</code> holds, the stack's order
+bottom to top — grant, owner pid, absolute x, y, painted width and
+height, role, flags (bit 0 hidden, bits 8..11 the workspace). The
+shell's read: the root pass or the wallpaper's owner; any other
+caller is refused by name.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>buf</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>cap</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.win_stack(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-poweroff" data-search="syscall.poweroff poweroff (r, int64) the machine&#x27;s end through the desktop&#x27;s power-off (emo-desktop m40,
+emoos t-48, verb 71): the caller must be the panel&#x27;s owner (the
+shell&#x27;s own line and the control center), the root pass, or the
+focused surface&#x27;s owner — the window the user&#x27;s keyboard is in. the
+machine ends through the root&#x27;s exit route (the dma proof, the
+frames account, then the sbi poweroff), so the call never returns;
+a background caller is the permission refusal, &quot;not writable&quot;."><div class="api-card-head"><h4>poweroff</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L384" target="_blank" rel="noopener noreferrer">L384</a></div></div><div class="api-signature"><code>def poweroff() (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The machine's end through the desktop's power-off (emo-desktop M40,
+EmoOS T-48, verb 71): the caller must be the panel's owner (the
+shell's own line and the Control Center), the root pass, or the
+focused surface's owner — the window the user's keyboard is in. The
+machine ends through the root's exit route (the DMA proof, the
+frames account, then the SBI poweroff), so the call never returns;
+a background caller is the permission refusal, "not writable".</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><p class="api-muted">Takes no parameters.</p><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.poweroff() {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-clip-set" data-search="syscall.clip_set clip_set (r, int64) the clipboard&#x27;s write (emo-desktop m34, emoos t15.1, verb 34): the
+`len` bytes at `buf` replace the clipboard whole — `len` 0 clears
+it. the writer is the focused surface&#x27;s owner, the app the stream&#x27;s
+copy key reaches: a background caller is (r.error, &quot;not writable&quot;),
+a buffer outside the caller&#x27;s memory or longer than the clipboard&#x27;s
+page is the range or the out-of-range reason. the gate copies
+inside the trap, so the clipboard never holds half a selection. buf int64 len int64"><div class="api-card-head"><h4>clip_set</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L399" target="_blank" rel="noopener noreferrer">L399</a></div></div><div class="api-signature"><code>def clip_set(buf <a class="type-ref" href="/api/core/#type-int64">Int64</a>, len <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The clipboard's write (emo-desktop M34, EmoOS T15.1, verb 34): the
+<code>len</code> bytes at <code>buf</code> replace the clipboard whole — <code>len</code> 0 clears
+it. The writer is the focused surface's owner, the app the stream's
+copy key reaches: a background caller is (R.error, "not writable"),
+a buffer outside the caller's memory or longer than the clipboard's
+page is the range or the out-of-range reason. The gate copies
+inside the trap, so the clipboard never holds half a selection.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>buf</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>len</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.clip_set(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-clip-get" data-search="syscall.clip_get clip_get (r, int64) the clipboard&#x27;s read (emo-desktop m34, emoos t15.1, verb 35): as
+many of the clipboard&#x27;s bytes as fit land at `buf` — at most `cap`
+of them — and the answer is the count. reading is any process&#x27;s: a
+paste is the focused app&#x27;s by the stream&#x27;s routing, and the bytes
+are no secret. buf int64 cap int64"><div class="api-card-head"><h4>clip_get</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L412" target="_blank" rel="noopener noreferrer">L412</a></div></div><div class="api-signature"><code>def clip_get(buf <a class="type-ref" href="/api/core/#type-int64">Int64</a>, cap <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The clipboard's read (emo-desktop M34, EmoOS T15.1, verb 35): as
+many of the clipboard's bytes as fit land at <code>buf</code> — at most <code>cap</code>
+of them — and the answer is the count. Reading is any process's: a
+paste is the focused app's by the stream's routing, and the bytes
+are no secret.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>buf</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>cap</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.clip_get(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-win-frame" data-search="syscall.win_frame win_frame (r, int64) the frame callback (emoos t8.15, verb 22, emo-desktop a9.3): the
+caller parks, and the answer is the tick — the next composition&#x27;s
+completion, the flush that put a frame on the display. the
+animation story&#x27;s client side: a program that redraws on this
+answer paces itself by the compositor&#x27;s rhythm, never by a
+constant. virtio-gpu has no vblank; the composition is the machine&#x27;s
+frame pulse."><div class="api-card-head"><h4>win_frame</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L427" target="_blank" rel="noopener noreferrer">L427</a></div></div><div class="api-signature"><code>def win_frame() (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The frame callback (EmoOS T8.15, verb 22, emo-desktop A9.3): the
+caller parks, and the answer is the tick — the next composition's
+completion, the flush that put a frame on the display. The
+animation story's client side: a program that redraws on this
+answer paces itself by the compositor's rhythm, never by a
+constant. Virtio-gpu has no vblank; the composition is the machine's
+frame pulse.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><p class="api-muted">Takes no parameters.</p><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.win_frame() {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-desktop-version" data-search="syscall.desktop_version desktop_version (r, int64) the desktop protocol&#x27;s version (emoos t8.15, verb 23, emo-desktop
+a9.3): one word, the negotiation&#x27;s anchor — the answer is 1, the
+protocol the verbs 10..35 carry (the numbering&#x27;s additions-only rule:
+the additions never move the word). a client that reads it before
+its first desktop call knows every shape this document names."><div class="api-card-head"><h4>desktop_version</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L440" target="_blank" rel="noopener noreferrer">L440</a></div></div><div class="api-signature"><code>def desktop_version() (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The desktop protocol's version (EmoOS T8.15, verb 23, emo-desktop
+A9.3): one word, the negotiation's anchor — the answer is 1, the
+protocol the verbs 10..35 carry (the numbering's additions-only rule:
+the additions never move the word). A client that reads it before
+its first desktop call knows every shape this document names.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><p class="api-muted">Takes no parameters.</p><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.desktop_version() {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-spawn" data-search="syscall.spawn spawn (r, int64) a new process enters this program&#x27;s top level on a fresh stack —
+the image&#x27;s consts are its consts (they are the image&#x27;s memory), so
+the first process&#x27;s const is how the child knows it is the child.
+coordinate through raw cells or the console; the answer is
+(r.ok, the child&#x27;s pid number) — the number wait takes. the pipe
+ends the caller holds are the child&#x27;s too (m38): the spawn is the
+boot pass&#x27;s own fork, the bindings the same copy."><div class="api-card-head"><h4>spawn</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L455" target="_blank" rel="noopener noreferrer">L455</a></div></div><div class="api-signature"><code>def spawn() (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>A new process enters this program's top level on a fresh stack —
+the image's consts are its consts (they are the image's memory), so
+the first process's const is how the child knows it is the child.
+Coordinate through raw cells or the console; the answer is
+(R.ok, the child's pid number) — the number wait takes. The pipe
+ends the caller holds are the child's too (M38): the spawn is the
+boot pass's own fork, the bindings the same copy.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><p class="api-muted">Takes no parameters.</p><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.spawn() {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-exec" data-search="syscall.exec exec (r, int64) a program from the disk (emo-desktop a11.1, verb 24): the elf the
+name_len bytes at name name — a file on the volume, read through the
+filesystem service — becomes its own image and its own process: the
+kernel loads it into a run of its own, builds the child&#x27;s table off
+the image&#x27;s own segments (per-image segment tables), and enters it
+at the elf&#x27;s entry. the answer is (r.ok, the child&#x27;s pid number),
+the number wait takes; the child&#x27;s exit answers it. &quot;no such file&quot;
+for a name the volume does not hold; &quot;the kernel is out of a
+resource&quot; while another exec request is staged or the machine
+cannot back the image. name int64 name_len int64"><div class="api-card-head"><h4>exec</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L473" target="_blank" rel="noopener noreferrer">L473</a></div></div><div class="api-signature"><code>def exec(name <a class="type-ref" href="/api/core/#type-int64">Int64</a>, name_len <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>A program from the disk (emo-desktop A11.1, verb 24): the ELF the
+name_len bytes at name name — a file on the volume, read through the
+filesystem service — becomes its own image and its own process: the
+kernel loads it into a run of its own, builds the child's table off
+the image's own segments (per-image segment tables), and enters it
+at the ELF's entry. The answer is (R.ok, the child's pid number),
+the number wait takes; the child's exit answers it. "no such file"
+for a name the volume does not hold; "the kernel is out of a
+resource" while another exec request is staged or the machine
+cannot back the image.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>name</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>name_len</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.exec(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-exec-args" data-search="syscall.exec_args exec_args (r, int64) the exec with the line&#x27;s arguments (emoos plan b, t1.4a): the args&#x27;
+text (at most 512 bytes, split at spaces) lands on the child&#x27;s first
+stack as argv[1..]; argv[0] is the name. name int64 name_len int64 args int64 args_len int64"><div class="api-card-head"><h4>exec_args</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L484" target="_blank" rel="noopener noreferrer">L484</a></div></div><div class="api-signature"><code>def exec_args(name <a class="type-ref" href="/api/core/#type-int64">Int64</a>, name_len <a class="type-ref" href="/api/core/#type-int64">Int64</a>, args <a class="type-ref" href="/api/core/#type-int64">Int64</a>, args_len <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The exec with the line's arguments (EmoOS plan B, T1.4a): the args'
+text (at most 512 bytes, split at spaces) lands on the child's first
+stack as argv[1..]; argv[0] is the name.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>name</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>name_len</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>args</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>args_len</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.exec_args(1, 1, 1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-exec-args-env" data-search="syscall.exec_args_env exec_args_env (r, int64) the spawn with the environment (emoos plan b, t3.4): verb 48&#x27;s
+staging gains the envp text on the same execargs page verb 54&#x27;s
+replace uses — the launcher and the shell share one builder. name int64 name_len int64 args int64 args_len int64 env int64 env_len int64"><div class="api-card-head"><h4>exec_args_env</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L495" target="_blank" rel="noopener noreferrer">L495</a></div></div><div class="api-signature"><code>def exec_args_env(name <a class="type-ref" href="/api/core/#type-int64">Int64</a>, name_len <a class="type-ref" href="/api/core/#type-int64">Int64</a>, args <a class="type-ref" href="/api/core/#type-int64">Int64</a>, args_len <a class="type-ref" href="/api/core/#type-int64">Int64</a>, env <a class="type-ref" href="/api/core/#type-int64">Int64</a>, env_len <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The spawn with the environment (EmoOS plan B, T3.4): verb 48's
+staging gains the envp text on the same execargs page verb 54's
+replace uses — the launcher and the shell share one builder.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>name</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>name_len</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>args</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>args_len</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>env</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>env_len</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.exec_args_env(1, 1, 1, 1, 1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-execve" data-search="syscall.execve execve (r, int64) the caller&#x27;s image replaced in place (emoos plan b, t1.4b3b): the
+name, the argv text and the envp text stage on the same door the c
+library&#x27;s `execve` rides; the caller&#x27;s process keeps its pid and
+becomes the new image. never returns on success. name int64 name_len int64 args int64 args_len int64 env int64 env_len int64"><div class="api-card-head"><h4>execve</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L508" target="_blank" rel="noopener noreferrer">L508</a></div></div><div class="api-signature"><code>def execve(name <a class="type-ref" href="/api/core/#type-int64">Int64</a>, name_len <a class="type-ref" href="/api/core/#type-int64">Int64</a>, args <a class="type-ref" href="/api/core/#type-int64">Int64</a>, args_len <a class="type-ref" href="/api/core/#type-int64">Int64</a>, env <a class="type-ref" href="/api/core/#type-int64">Int64</a>, env_len <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The caller's image replaced in place (EmoOS plan B, T1.4b3b): the
+name, the argv text and the envp text stage on the same door the C
+library's <a class="doc-ref" href="/api/syscall/#fn-syscall-execve"><code>execve</code></a> rides; the caller's process keeps its pid and
+becomes the new image. Never returns on success.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>name</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>name_len</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>args</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>args_len</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>env</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>env_len</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.execve(1, 1, 1, 1, 1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-fork" data-search="syscall.fork fork (r, int64) the caller&#x27;s world split (emo-desktop m38&#x27;s a38.2, verb 52): the
+child answers (r.ok, 0), the parent (r.ok, the child&#x27;s pid). the
+image, the stack, the arena and the pipe ends the caller holds are
+copied — the child resumes this same call, its own world from there.
+only an exec&#x27;d image may fork; `fork_self` is the machine&#x27;s, this
+wrapper the typed surface."><div class="api-card-head"><h4>fork</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L523" target="_blank" rel="noopener noreferrer">L523</a></div></div><div class="api-signature"><code>def fork() (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The caller's world split (emo-desktop M38's A38.2, verb 52): the
+child answers (R.ok, 0), the parent (R.ok, the child's pid). The
+image, the stack, the arena and the pipe ends the caller holds are
+copied — the child resumes this same call, its own world from there.
+Only an exec'd image may fork; <code>fork_self</code> is the machine's, this
+wrapper the typed surface.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><p class="api-muted">Takes no parameters.</p><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.fork() {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-pipe-bind" data-search="syscall.pipe_bind pipe_bind (r, int64) the pipes (emoos plan b, t1.5): two fresh ends of a new pipe bound
+to the caller&#x27;s descriptors — rfd the read end, wfd the write end —
+answering the pipe&#x27;s id; the ring&#x27;s bytes out through pipe_read
+(blocking on an empty ring a writer may still fill, 0 the last
+writer&#x27;s close), in through pipe_write (what the ring&#x27;s room takes,
+the broken pipe when no reader is left); pipe_probe names a
+descriptor&#x27;s kind (0 no pipe, 1 the read end, 2 the write end);
+pipe_dup moves an end onto another descriptor; pipe_close drops
+one. the bindings survive a fork and the lows 0..2 an exec. rfd int64 wfd int64"><div class="api-card-head"><h4>pipe_bind</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L540" target="_blank" rel="noopener noreferrer">L540</a></div></div><div class="api-signature"><code>def pipe_bind(rfd <a class="type-ref" href="/api/core/#type-int64">Int64</a>, wfd <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The pipes (EmoOS plan B, T1.5): two fresh ends of a new pipe bound
+to the caller's descriptors — rfd the read end, wfd the write end —
+answering the pipe's id; the ring's bytes out through pipe_read
+(blocking on an empty ring a writer may still fill, 0 the last
+writer's close), in through pipe_write (what the ring's room takes,
+the broken pipe when no reader is left); pipe_probe names a
+descriptor's kind (0 no pipe, 1 the read end, 2 the write end);
+pipe_dup moves an end onto another descriptor; pipe_close drops
+one. The bindings survive a fork and the lows 0..2 an exec.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>rfd</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>wfd</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.pipe_bind(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-pipe-read" data-search="syscall.pipe_read pipe_read (r, int64) fd int64 buf int64 cap int64"><div class="api-card-head"><h4>pipe_read</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L548" target="_blank" rel="noopener noreferrer">L548</a></div></div><div class="api-signature"><code>def pipe_read(fd <a class="type-ref" href="/api/core/#type-int64">Int64</a>, buf <a class="type-ref" href="/api/core/#type-int64">Int64</a>, cap <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>fd</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>buf</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>cap</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.pipe_read(1, 1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-pipe-probe" data-search="syscall.pipe_probe pipe_probe (r, int64) fd int64"><div class="api-card-head"><h4>pipe_probe</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L556" target="_blank" rel="noopener noreferrer">L556</a></div></div><div class="api-signature"><code>def pipe_probe(fd <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>fd</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.pipe_probe(1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-pipe-write" data-search="syscall.pipe_write pipe_write (r, int64) pipe_write on a readerless pipe also raises sigpipe on the caller
+(t1.6): a caller with the default disposition ends there, one that
+ignores or catches sigpipe gets the (r.error, &quot;broken pipe&quot;) pair. fd int64 buf int64 len int64"><div class="api-card-head"><h4>pipe_write</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L567" target="_blank" rel="noopener noreferrer">L567</a></div></div><div class="api-signature"><code>def pipe_write(fd <a class="type-ref" href="/api/core/#type-int64">Int64</a>, buf <a class="type-ref" href="/api/core/#type-int64">Int64</a>, len <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>pipe_write on a readerless pipe also raises SIGPIPE on the caller
+(T1.6): a caller with the default disposition ends there, one that
+ignores or catches SIGPIPE gets the (R.error, "broken pipe") pair.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>fd</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>buf</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>len</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.pipe_write(1, 1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-pipe-dup" data-search="syscall.pipe_dup pipe_dup (r, int64) oldfd int64 newfd int64"><div class="api-card-head"><h4>pipe_dup</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L575" target="_blank" rel="noopener noreferrer">L575</a></div></div><div class="api-signature"><code>def pipe_dup(oldfd <a class="type-ref" href="/api/core/#type-int64">Int64</a>, newfd <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>oldfd</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>newfd</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.pipe_dup(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-pipe-close" data-search="syscall.pipe_close pipe_close (r, int64) fd int64"><div class="api-card-head"><h4>pipe_close</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L583" target="_blank" rel="noopener noreferrer">L583</a></div></div><div class="api-signature"><code>def pipe_close(fd <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>fd</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.pipe_close(1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-pipe-watch" data-search="syscall.pipe_watch pipe_watch (r, int64) the watch (emo-desktop m38): the caller becomes the pipe&#x27;s one
+watch — every write that lands bytes in the ring the fd reads
+answers one of the caller&#x27;s input reads with the ready event
+(`0x5052`, the watched fd in the code, the pipe&#x27;s id in the value),
+whatever window holds the focus. the fd must be a read end; the
+latest arming names the pipe; the watch clears when the watched end
+drops. fd int64"><div class="api-card-head"><h4>pipe_watch</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L598" target="_blank" rel="noopener noreferrer">L598</a></div></div><div class="api-signature"><code>def pipe_watch(fd <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The watch (emo-desktop M38): the caller becomes the pipe's one
+watch — every write that lands bytes in the ring the fd reads
+answers one of the caller's input reads with the ready event
+(<code>0x5052</code>, the watched fd in the code, the pipe's id in the value),
+whatever window holds the focus. The fd must be a read end; the
+latest arming names the pipe; the watch clears when the watched end
+drops.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>fd</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.pipe_watch(1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-kill" data-search="syscall.kill kill (r, int64) a signal raised on a target (verb 61, t1.6): a positive pid names one
+process, 0 the caller&#x27;s own process group, a negative pid the group
+its number names. signal 0 is the permission probe and raises
+nothing. the vocabulary is sigint 2, sigquit 3, sigkill 9, sigusr1 10,
+sigsegv 11, sigpipe 13, sigterm 15, sigchld 17; a signal outside it
+is (r.error, &quot;bad argument&quot;). pid int64 sig int64"><div class="api-card-head"><h4>kill</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L612" target="_blank" rel="noopener noreferrer">L612</a></div></div><div class="api-signature"><code>def kill(pid <a class="type-ref" href="/api/core/#type-int64">Int64</a>, sig <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>A signal raised on a target (verb 61, T1.6): a positive pid names one
+process, 0 the caller's own process group, a negative pid the group
+its number names. Signal 0 is the permission probe and raises
+nothing. The vocabulary is SIGINT 2, SIGQUIT 3, SIGKILL 9, SIGUSR1 10,
+SIGSEGV 11, SIGPIPE 13, SIGTERM 15, SIGCHLD 17; a signal outside it
+is (R.error, "bad argument").</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>pid</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>sig</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.kill(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-sig-action" data-search="syscall.sig_action sig_action (r, int64) a signal&#x27;s disposition (verb 62, t1.6): disp 0 the default, 1 ignored
+(sig_ign), or a handler&#x27;s address inside the caller&#x27;s executable
+segments. answers (r.ok, the old disposition) or (r.error, why).
+sigkill takes neither ignore nor a handler. a signal ignored before
+a fork stays ignored in the child. sig int64 disp int64"><div class="api-card-head"><h4>sig_action</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L625" target="_blank" rel="noopener noreferrer">L625</a></div></div><div class="api-signature"><code>def sig_action(sig <a class="type-ref" href="/api/core/#type-int64">Int64</a>, disp <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>A signal's disposition (verb 62, T1.6): disp 0 the default, 1 ignored
+(SIG_IGN), or a handler's address inside the caller's executable
+segments. Answers (R.ok, the old disposition) or (R.error, why).
+SIGKILL takes neither ignore nor a handler. A signal ignored before
+a fork stays ignored in the child.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>sig</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>disp</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.sig_action(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-sig-mask" data-search="syscall.sig_mask sig_mask (r, int64) the blocked-signal word (verb 63, t1.6): how 0 blocks the signals in
+set, 1 unblocks them, 2 replaces the mask whole; set&#x27;s bit for a
+signal is `1 &lt;&lt; sig` (bit 13 is sigpipe). answers (r.ok, the old
+mask). sigkill&#x27;s bit is dropped. a signal raised while blocked
+stays pending until it is unblocked, where a disposition of sig_ign
+consumes it without acting. how int64 set int64"><div class="api-card-head"><h4>sig_mask</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L639" target="_blank" rel="noopener noreferrer">L639</a></div></div><div class="api-signature"><code>def sig_mask(how <a class="type-ref" href="/api/core/#type-int64">Int64</a>, set <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The blocked-signal word (verb 63, T1.6): how 0 blocks the signals in
+set, 1 unblocks them, 2 replaces the mask whole; set's bit for a
+signal is <code>1 &lt;&lt; sig</code> (bit 13 is SIGPIPE). Answers (R.ok, the old
+mask). SIGKILL's bit is dropped. A signal raised while blocked
+stays pending until it is unblocked, where a disposition of SIG_IGN
+consumes it without acting.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>how</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>set</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.sig_mask(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-sig-pending" data-search="syscall.sig_pending sig_pending int64 the caller&#x27;s pending signal word (verb 65): the bits of signals
+raised and not yet delivered, held back by the mask or a running
+handler. a non-blocking probe."><div class="api-card-head"><h4>sig_pending</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L650" target="_blank" rel="noopener noreferrer">L650</a></div></div><div class="api-signature"><code>def sig_pending() <a class="type-ref" href="/api/core/#type-int64">Int64</a></code></div><div class="api-doc-prose"><p>The caller's pending signal word (verb 65): the bits of signals
+raised and not yet delivered, held back by the mask or a running
+handler. A non-blocking probe.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code"><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></div><p class="api-muted">Takes no parameters.</p><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+const result = syscall.sig_pending()</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-wait" data-search="syscall.wait wait (r, int64) the exit of the child with that pid number, blocking until it
+happens; 0 or a negative pid the first of the caller&#x27;s children
+(t1.4b2). the answer is (r.ok, the child&#x27;s status word) or
+(r.error, why); the wire packs the child&#x27;s pid above the status —
+the exit code above the low byte for an exit, the signal&#x27;s number
+for a signal death (t1.6) — so a caller that wants the code shifts
+it out itself. pid int64"><div class="api-card-head"><h4>wait</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L661" target="_blank" rel="noopener noreferrer">L661</a></div></div><div class="api-signature"><code>def wait(pid <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The exit of the child with that pid number, blocking until it
+happens; 0 or a negative pid the first of the caller's children
+(T1.4b2). The answer is (R.ok, the child's status word) or
+(R.error, why); the wire packs the child's pid above the status —
+the exit code above the low byte for an exit, the signal's number
+for a signal death (T1.6) — so a caller that wants the code shifts
+it out itself.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>pid</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.wait(1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-file-write" data-search="syscall.file_write file_write (r, int64) the filesystem (emoos t7.2, docs/fs.md): whole files by name, the
+name the name_len bytes at name (1 to 24 of them, no nul and no
+newline), the bytes at raw addresses in this program&#x27;s own memory
+like write&#x27;s buffer. file_write makes the file the len bytes at buf
+(at most 2048), replacing one of that name, answering the count;
+file_read lands the file&#x27;s bytes at buf, at most cap of them,
+answering the file&#x27;s size — a size past cap says the buffer was
+short; file_list lands the names, each followed by a newline,
+answering the bytes written; file_remove answers 0. a name no file
+holds is the refusal &quot;no such file&quot;; a full disk or name table is
+&quot;the kernel is out of a resource&quot;. a request made while the service
+is between one instance and the next waits for the next. name int64 name_len int64 buf int64 len int64"><div class="api-card-head"><h4>file_write</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L681" target="_blank" rel="noopener noreferrer">L681</a></div></div><div class="api-signature"><code>def file_write(name <a class="type-ref" href="/api/core/#type-int64">Int64</a>, name_len <a class="type-ref" href="/api/core/#type-int64">Int64</a>, buf <a class="type-ref" href="/api/core/#type-int64">Int64</a>, len <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The filesystem (EmoOS T7.2, docs/fs.md): whole files by name, the
+name the name_len bytes at name (1 to 24 of them, no NUL and no
+newline), the bytes at raw addresses in this program's own memory
+like write's buffer. file_write makes the file the len bytes at buf
+(at most 2048), replacing one of that name, answering the count;
+file_read lands the file's bytes at buf, at most cap of them,
+answering the file's size — a size past cap says the buffer was
+short; file_list lands the names, each followed by a newline,
+answering the bytes written; file_remove answers 0. A name no file
+holds is the refusal "no such file"; a full disk or name table is
+"the kernel is out of a resource". A request made while the service
+is between one instance and the next waits for the next.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>name</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>name_len</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>buf</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>len</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.file_write(1, 1, 1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-file-read" data-search="syscall.file_read file_read (r, int64) name int64 name_len int64 buf int64 cap int64"><div class="api-card-head"><h4>file_read</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L689" target="_blank" rel="noopener noreferrer">L689</a></div></div><div class="api-signature"><code>def file_read(name <a class="type-ref" href="/api/core/#type-int64">Int64</a>, name_len <a class="type-ref" href="/api/core/#type-int64">Int64</a>, buf <a class="type-ref" href="/api/core/#type-int64">Int64</a>, cap <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>name</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>name_len</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>buf</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>cap</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.file_read(1, 1, 1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-file-list" data-search="syscall.file_list file_list (r, int64) buf int64 cap int64"><div class="api-card-head"><h4>file_list</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L697" target="_blank" rel="noopener noreferrer">L697</a></div></div><div class="api-signature"><code>def file_list(buf <a class="type-ref" href="/api/core/#type-int64">Int64</a>, cap <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>buf</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>cap</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.file_list(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-list-dir" data-search="syscall.list_dir list_dir (r, int64) the typed directory listing (emoos plan b, t1.2d): the named
+directory&#x27;s immediate children, each a type byte (0 file, 1
+directory), a length byte and the name; answers the bytes written.
+the root is the empty name. name int64 name_len int64 buf int64 cap int64"><div class="api-card-head"><h4>list_dir</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L709" target="_blank" rel="noopener noreferrer">L709</a></div></div><div class="api-signature"><code>def list_dir(name <a class="type-ref" href="/api/core/#type-int64">Int64</a>, name_len <a class="type-ref" href="/api/core/#type-int64">Int64</a>, buf <a class="type-ref" href="/api/core/#type-int64">Int64</a>, cap <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><p>The typed directory listing (EmoOS plan B, T1.2d): the named
+directory's immediate children, each a type byte (0 file, 1
+directory), a length byte and the name; answers the bytes written.
+The root is the empty name.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>name</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>name_len</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>buf</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>cap</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.list_dir(1, 1, 1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-file-remove" data-search="syscall.file_remove file_remove (r, int64) name int64 name_len int64"><div class="api-card-head"><h4>file_remove</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L717" target="_blank" rel="noopener noreferrer">L717</a></div></div><div class="api-signature"><code>def file_remove(name <a class="type-ref" href="/api/core/#type-int64">Int64</a>, name_len <a class="type-ref" href="/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code">(<a class="type-ref" href="/api/core/#type-r">R</a>, <a class="type-ref" href="/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">Returns <code>(R.ok, value)</code> on success and <code>(R.error, reason)</code> on failure (<code>reason</code> is a <code>String</code>). Match both arms with <code>case</code>.</span></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>name</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>name_len</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+case syscall.file_remove(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-syscall-why-of" data-search="syscall.why_of why_of string the gate&#x27;s refusal reason, as the message that names it. answer int64"><div class="api-card-head"><h4>why_of</h4><div><div class="api-badges"><span class="badge ">def</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/syscall/0.1.0/syscall.emo#L726" target="_blank" rel="noopener noreferrer">L726</a></div></div><div class="api-signature"><code>def why_of(answer <a class="type-ref" href="/api/core/#type-int64">Int64</a>) <a class="type-ref" href="/api/core/#type-string">String</a></code></div><div class="api-doc-prose"><p>The gate's refusal reason, as the message that names it.</p></div><div class="api-return"><span class="ret-label">Return type</span><code class="type-code"><a class="type-ref" href="/api/core/#type-string">String</a></code></div><table class="api-table"><thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>answer</code></td><td><code><a class="type-ref" href="/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">Usage</div><pre><code class="language-emo">import &quot;syscall&quot;
+
+const result = syscall.why_of(1)</code></pre></div></article></section></section>
+    <footer class="page-footer">
+      <p>Signatures across 1 module(s) and 55 top-level functions, plus every method and field type, extracted from the compiler AST and checked by Emo_check.</p>
+      <p><a href="https://github.com/emo-lang/emo/tree/develop/stdlib/registry/syscall/0.1.0">package source</a> · <a href="https://github.com/emo-lang/emo">GitHub</a> · MIT License</p>
+    </footer>
+  </main>
+</div>
+<script>
+document.querySelectorAll('pre').forEach(function (pre) {
+  if (pre.classList.contains('output')) return;
+  var code = pre.querySelector('code');
+  if (!code) return;
+  var button = document.createElement('button');
+  button.className = 'copy';
+  button.type = 'button';
+  button.textContent = 'copy';
+  button.addEventListener('click', function () {
+    navigator.clipboard.writeText(code.innerText).then(function () {
+      button.textContent = 'copied';
+      setTimeout(function () { button.textContent = 'copy'; }, 1200);
+    });
+  });
+  pre.appendChild(button);
+});
+
+(function () {
+  var root = document.documentElement;
+
+  var btn = document.querySelector('.theme-toggle');
+  if (btn) {
+    var lightLabel = btn.getAttribute('data-label-light') || 'Switch to light theme';
+    var darkLabel = btn.getAttribute('data-label-dark') || 'Switch to dark theme';
+    function isDark() { return root.getAttribute('data-theme') === 'dark'; }
+    function label() {
+      var next = isDark() ? lightLabel : darkLabel;
+      btn.setAttribute('aria-label', next);
+      btn.title = next;
+    }
+    btn.addEventListener('click', function () {
+      if (isDark()) {
+        root.removeAttribute('data-theme');
+        try { localStorage.setItem('emo-theme', 'light'); } catch (e) {}
+      } else {
+        root.setAttribute('data-theme', 'dark');
+        try { localStorage.setItem('emo-theme', 'dark'); } catch (e) {}
+      }
+      label();
+    });
+    label();
+  }
+
+  var menu = document.querySelector('.menu-toggle');
+  var mask = document.querySelector('.sidebar-mask');
+  function closeSidebar() {
+    document.body.classList.remove('sidebar-open');
+    if (menu) menu.setAttribute('aria-expanded', 'false');
+  }
+  if (menu) {
+    menu.addEventListener('click', function () {
+      var open = document.body.classList.toggle('sidebar-open');
+      menu.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
+  if (mask) mask.addEventListener('click', closeSidebar);
+  document.querySelectorAll('.sidebar a').forEach(function (a) {
+    a.addEventListener('click', closeSidebar);
+  });
+
+  document.querySelectorAll('.content h2[id], .content h3[id]').forEach(function (h) {
+    if (h.querySelector('.header-anchor')) return;
+    var a = document.createElement('a');
+    a.className = 'header-anchor';
+    a.href = '#' + h.id;
+    a.textContent = '#';
+    a.setAttribute('aria-hidden', 'true');
+    h.insertBefore(a, h.firstChild);
+  });
+
+  var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.page-toc a'));
+  if (tocLinks.length && 'IntersectionObserver' in window) {
+    var byId = {};
+    tocLinks.forEach(function (a) {
+      var id = decodeURIComponent(a.getAttribute('href').slice(1));
+      byId[id] = a;
+    });
+    var current = null;
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var link = byId[entry.target.id];
+        if (!link || link === current) return;
+        if (current) current.classList.remove('active');
+        link.classList.add('active');
+        current = link;
+      });
+    }, { rootMargin: '-70px 0px -75% 0px' });
+    document.querySelectorAll('.content h2[id], .content h3[id]').forEach(function (h) {
+      observer.observe(h);
+    });
+  }
+})();
+</script>
+<script src="/api/search-index.js?v=b06e114914f4"></script>
+<script>
+(function () {
+  var lang = document.documentElement.lang === 'zh-CN' ? 'zh' : 'en';
+  function normalize(s) { return (s || '').toLowerCase(); }
+
+  document.querySelectorAll('[data-api-page-filter]').forEach(function (input) {
+    var countEl = input.parentElement.querySelector('.api-filter-count');
+    var cards = Array.prototype.slice.call(document.querySelectorAll('.api-entry'));
+    var groups = Array.prototype.slice.call(document.querySelectorAll('.api-type-block, .api-kind-group'));
+    function apply() {
+      var q = normalize(input.value.trim());
+      var shown = 0;
+      cards.forEach(function (card) {
+        var hay = card.getAttribute('data-search') || normalize(card.textContent);
+        var ok = !q || q.split(/\s+/).every(function (w) { return hay.indexOf(w) !== -1; });
+        card.hidden = !ok;
+        if (ok) shown++;
+      });
+      groups.forEach(function (g) {
+        var items = g.querySelectorAll('.api-entry');
+        var any = false;
+        for (var i = 0; i < items.length; i++) {
+          if (!items[i].hidden) { any = true; break; }
+        }
+        g.hidden = !any;
+      });
+      if (countEl) countEl.textContent = q ? (shown + ' ' + (lang === 'zh' ? '个匹配项' : 'matching entries')) : '';
+    }
+    input.addEventListener('input', apply);
+  });
+
+  document.querySelectorAll('[data-api-package-filter]').forEach(function (input) {
+    var cards = Array.prototype.slice.call(document.querySelectorAll('[data-pkg-card]'));
+    function apply() {
+      var q = normalize(input.value.trim());
+      cards.forEach(function (card) {
+        var hay = normalize(card.getAttribute('data-pkg-search') || '');
+        card.hidden = !(q.split(/\s+/).every(function (w) { return hay.indexOf(w) !== -1; }));
+      });
+    }
+    input.addEventListener('input', apply);
+  });
+
+  var index = window.EMO_API_INDEX || [];
+  document.querySelectorAll('[data-api-global-search]').forEach(function (input) {
+    var results = document.querySelector('.api-search-results');
+    var items = [];
+    var active = -1;
+    function clearActive() {
+      items.forEach(function (a) { a.style.background = ''; });
+      active = -1;
+    }
+    function render() {
+      if (!results) return;
+      var q = normalize(input.value.trim());
+      results.textContent = '';
+      items = [];
+      active = -1;
+      if (!q) return;
+      var words = q.split(/\s+/).filter(Boolean);
+      var scored = [];
+      for (var i = 0; i < index.length; i++) {
+        var e = index[i];
+        var hay = normalize(e[0] + ' ' + e[1] + ' ' + e[3] + ' ' + e[2]);
+        var ok = true;
+        for (var w = 0; w < words.length; w++) {
+          if (hay.indexOf(words[w]) === -1) { ok = false; break; }
+        }
+        if (!ok) continue;
+        var name = normalize(e[0]);
+        var score = 10;
+        if (name === q || normalize(e[1]) === q) score = 0;
+        else if (name.indexOf(q) === 0) score = 2;
+        else if (normalize(e[1]).indexOf(q) === 0) score = 3;
+        else if (name.indexOf(q) !== -1) score = 5;
+        scored.push([score, e]);
+        if (scored.length > 400) break;
+      }
+      scored.sort(function (a, b) { return a[0] - b[0] || a[1][0].length - b[1][0].length; });
+      scored.slice(0, 60).forEach(function (pair) {
+        var e = pair[1];
+        var a = document.createElement('a');
+        a.className = 'api-search-hit';
+        a.href = (lang === 'zh' && e[6]) ? e[6] : e[5];
+        var code = document.createElement('code');
+        code.textContent = e[1] || e[0];
+        var kind = document.createElement('span');
+        kind.className = 'hit-kind';
+        kind.textContent = e[2];
+        a.appendChild(code);
+        a.appendChild(kind);
+        if (e[4]) {
+          var sum = document.createElement('span');
+          sum.className = 'hit-summary';
+          sum.textContent = e[4];
+          a.appendChild(sum);
+        }
+        results.appendChild(a);
+        items.push(a);
+      });
+    }
+    input.addEventListener('input', render);
+    input.addEventListener('keydown', function (ev) {
+      if (!items.length) return;
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        clearActive();
+        active = ev.key === 'ArrowDown' ? (active + 1) % items.length : (active <= 0 ? items.length - 1 : active - 1);
+        items[active].style.background = 'var(--panel)';
+        items[active].scrollIntoView({ block: 'nearest' });
+      } else if (ev.key === 'Enter') {
+        ev.preventDefault();
+        window.location.href = items[Math.max(0, active)].href;
+      }
+    });
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    var tag = (document.activeElement && document.activeElement.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    var box = document.querySelector('[data-api-global-search]') || document.querySelector('[data-api-page-filter]');
+    if (box) { ev.preventDefault(); box.focus(); }
+  });
+})();
+</script>
+</body>
+</html>

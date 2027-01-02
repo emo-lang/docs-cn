@@ -9,11 +9,11 @@
 
 ## 0 · 快速开始
 
-Emo 的程序就是从上到下读的声明与语句。类是值类型，函数就是普通的 `def`，
+Emo 的程序就是从上到下读的声明与语句。struct 是值类型，函数就是普通的 `def`，
 购物车不过是一个 Item 数组：
 
 ```emo run id=quickstart
-class Item {
+struct Item {
   def init(name String, price Int64) {
     self.name = name
     self.price = price
@@ -224,13 +224,13 @@ println("min ${lo}, max ${hi}")
 min 1, max 9
 ```
 
-## 4 · 类与接口
+## 4 · struct 与接口
 
-`class` 是用户定义类型的唯一写法。字段只在 `init` 里通过 `self.x = ...`
-产生，别处都不行——类是值类型，内容相等的实例 `==`：
+`struct` 是不可变值类型的写法。字段只在 `init` 里通过 `self.x = ...`
+产生，别处都不行—— struct 是值类型，内容相等的实例 `==`：
 
 ```emo run id=objects-values
-class Point {
+struct Point {
   def init(x Int64, y Int64) {
     self.x = x
     self.y = y
@@ -257,7 +257,7 @@ true
 方法返回 Bool 时以 `?` 结尾。"修改"值的方法返回一个新实例，原值不变：
 
 ```emo run id=objects-methods
-class Ticket {
+struct Ticket {
   def init(price Int64, sold Bool) {
     self.price = price
     self.sold = sold
@@ -292,20 +292,20 @@ true
 ```
 
 `interface` 声明方法签名，满足是结构性的——没有 `implements` 声明，没有
-继承。接口属于使用方：类永远不需要知道它存在：
+继承。接口属于使用方：struct 永远不需要知道它存在：
 
 ```emo run id=objects-interfaces
 interface Greeter {
   def greet() String
 }
 
-class English {
+struct English {
   def greet() String {
     return "Hello"
   }
 }
 
-class Chinese {
+struct Chinese {
   def greet() String {
     return "你好"
   }
@@ -323,6 +323,52 @@ println(welcome(Chinese.new()))
 Hello!
 你好!
 ```
+
+struct 可以在名字之后用方括号声明**类型参数**。类型参数指明实例拿到的类型，struct 的每一次使用都按它们检查——构造器的实参确定它们，方法的返回值取实例的类型。调用处不用写出任何类型：
+
+```emo run id=objects-type-params
+struct Cell[T] {
+  def init(value T) {
+    self.value = value
+  }
+
+  def get() T {
+    return self.value
+  }
+}
+
+struct Pair[K, V] {
+  def init(key K, value V) {
+    self.key = key
+    self.value = value
+  }
+
+  def swap() Pair[V, K] {
+    return Pair.new(self.value, self.key)
+  }
+
+  def second() V {
+    return self.value
+  }
+}
+
+const answer = Cell.new(41)
+println(answer.get() + 1)
+
+const word Cell[String] = Cell.new("hi")
+println(word.get() + "!")
+
+const pair = Pair.new(1, "one")
+println(pair.swap().second())
+```
+
+```output
+42
+hi!
+1
+```
+
+`Cell.new(41)` 由实参得到 `Cell[Int64]`，所以 `answer.get() + 1` 按 Int64 算术检查；需要时绑定也可以写出类型实参，`word` 就是这样写的。在 struct 的内部，类型为 `T` 的值只能存储、传递和返回，不能参与运算——它的类型由实例决定（见[类型系统](type-system.md)）。
 
 ## 5 · 枚举与 `case`
 
@@ -353,15 +399,15 @@ red
 blue
 ```
 
-分支可以带 `when` 守卫，元组被匹配值可以一次匹配多个事实。`_` 匹配任何
-东西：
+分支可以带 `when` 守卫，元组被匹配值可以一次匹配多个事实。`default` 接住
+剩下的所有值：
 
 ```emo run id=enums-case
 def mood(n Int64) String {
   case n {
     0 then { return "zero" }
     _ when n < 0 then { return "negative" }
-    _ then { return "positive" }
+    default then { return "positive" }
   }
 }
 
@@ -498,17 +544,17 @@ def check(n Int64) Int64 {
 
 ## 8 · 模块与包
 
-文件就是模块，目录就是模块路径。包是模块前缀：`require "json"` 把标准库
+文件就是模块，目录就是模块路径。包是模块前缀：`import "json"` 把标准库
 的 JSON 包引入作用域，manifest 钉住版本。没有安装步骤——编译器把标准库
 带在二进制里。
 
 ```emo run id=modules-json-decode deps=json
-require "json"
+import "json"
 
 const (R.ok, doc) = json.decode("{\"name\": \"tea\", \"price\": 12}")
 if doc.is(json.JsonObject) {
   println(doc.get("name").as_string())
-  println(doc.get("price").as_int())
+  println(doc.get("price").as_int64())
 }
 ```
 
@@ -521,7 +567,7 @@ tea
 `encode` 写出紧凑形式：
 
 ```emo run id=modules-json-build deps=json
-require "json"
+import "json"
 
 const order = json.object([
   ("id", json.int64(7)),
@@ -537,10 +583,9 @@ println(json.encode(order))
 ## 9 · 进程
 
 进程很便宜：`do call()` 启动一个，并给出它的 pid。消息用 `<-` 发送，
-`receive` 用分支去匹配邮箱头部的消息。语言还提供**选择性**接收——一个
+`receive` 用分支去匹配邮箱里的消息。语言还提供**选择性**接收——一个
 守卫(`n when n > 3`)或一个头部不匹配的模式会让邮箱被扫描，不匹配的
-消息留在队列里——但本树中的 Wasm 后端只分派头部，所以下面的可运行块都用
-FIFO 接收。
+消息留在队列里。
 
 ```emo run id=processes-pingpong
 def worker(boss Pid, n Int64) {
@@ -558,8 +603,7 @@ receive {
 42
 ```
 
-消息按到达顺序排队，每个 `receive` 取走头部。在 Wasm 上 `receive` 必须是
-它所在体的最后一条语句，所以第二次取用要写成一个独立函数：
+消息按到达顺序排队，每个 `receive` 取走其分支匹配的第一条消息：
 
 ```emo run id=processes-queue
 def first(boss Pid) {
@@ -590,14 +634,14 @@ second
 
 ## 10 · 一个小业务切片
 
-各部分在一个程序里会合：来自外部世界的 JSON、承载领域值的类、为可能出错
+各部分在一个程序里会合：来自外部世界的 JSON、承载领域值的 struct、为可能出错
 的数据准备的 `(R, …)`、为报表准备的 `Map`，以及用整数运算处理金额。它
 解码一笔订单，逐行校验，按类别汇总，再加上税额——一个小服务的形状：
 
 ```emo run id=business deps=json
-require "json"
+import "json"
 
-class Line {
+struct Line {
   def init(name String, category String, price Int64, qty Int64) {
     self.name = name
     self.category = category
@@ -614,8 +658,8 @@ def parse_line(item json.Json) (R, Line) {
   if item.is(json.JsonObject) {
     const name = item.get("name").as_string()
     const category = item.get("category").as_string()
-    const price = item.get("price").as_int()
-    const qty = item.get("qty").as_int()
+    const price = item.get("price").as_int64()
+    const qty = item.get("qty").as_int64()
     if qty <= 0 {
       return (R.error, "order: ${name} has no quantity")
     }
@@ -651,7 +695,7 @@ if doc.is(json.JsonObject) {
     for var i = 0; i < categories.length(); i = i + 1 {
       net = net + totals.get(categories[i])
     }
-    const tax = net * doc.get("tax").as_int() / 100
+    const tax = net * doc.get("tax").as_int64() / 100
     println(totals)
     println("net ${net}, tax ${tax}, total ${net + tax}")
   }
@@ -664,13 +708,13 @@ net 74, tax 7, total 81
 ```
 
 程序从不问"这会不会是 null"：一个值就是 `Json`，`is()` 收窄证明它的
-形状，解析失败是 `case` 处理的值。领域类承载算术，`Map` 让报表保持类别
+形状，解析失败是 `case` 处理的值。领域 struct 承载算术，`Map` 让报表保持类别
 首次出现的顺序。
 
 ## 11 · 接下来
 
 你现在已经知道这门语言的形状：显式的调用、`const`/`var`、作为不可变值
-类型的类、结构化接口、带守卫的 `case`、集合、`(R, …)` 错误、包，以及
+类型的 struct、结构化接口、带守卫的 `case`、集合、`(R, …)` 错误、包，以及
 进程。
 
 接下来的阅读：

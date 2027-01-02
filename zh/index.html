@@ -320,6 +320,9 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
   table { display: block; overflow-x: auto; }
   th, td { overflow-wrap: anywhere; }
 }
+
+.sidebar-sections { margin-bottom: 0.5rem; }
+.sidebar-sections a { font-size: 0.79rem; }
 </style>
 </head>
 <body>
@@ -328,7 +331,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
   </button>
   <a class="site-name" href="/zh/">emo<span>.docs</span></a>
-  <nav class="nav-links"><a class="nav-link active" href="/zh/">概览</a><a class="nav-link" href="/zh/guides/tour/">语言导览</a><a class="nav-link" href="/zh/guides/emo-ui/intro">EmoUI</a></nav>
+  <nav class="nav-links"><a class="nav-link active" href="/zh/">概览</a><a class="nav-link" href="/zh/intro/">语言</a><a class="nav-link" href="/zh/api/">API 参考</a><a class="nav-link" href="/zh/stdlib/">标准库指南</a><a class="nav-link" href="/zh/guides/emo-ui/intro">EmoUI</a></nav>
   <div class="nav-controls">
     <div class="lang-toggle" role="group" aria-label="Language"><a class="lang" href="/">EN</a><span class="lang active" aria-current="true">中文</span></div>
     <button class="theme-toggle" type="button" aria-label="切换到深色主题" title="切换到深色主题" data-label-light="切换到浅色主题" data-label-dark="切换到深色主题">
@@ -342,63 +345,62 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
 </header>
 <div class="page">
   <aside class="sidebar" id="sidebar">
-    <div class="sidebar-group"><p class="sidebar-heading">本页目录</p><ul class="page-toc"><li><a href="#go">Go 的简洁</a></li><li><a href="#c">C 的速度</a></li><li><a href="#ruby">Ruby 的优雅</a></li><li><a href="#_1">文档如何组织</a></li><li><a href="#_2">从语言导览开始</a></li><li><a href="#emoui">然后用 EmoUI 写界面</a></li><li><a href="#_3">阅读路径</a></li></ul></div>
+    <div class="sidebar-group"><p class="sidebar-heading">文档导航</p><ul class="page-toc sidebar-sections"><li><a class="" href="/zh/intro/">语言参考</a></li><li><a class="" href="/zh/lang/">核心类型指南</a></li><li><a class="" href="/zh/api/">API 参考</a></li><li><a class="" href="/zh/stdlib/">标准库指南</a></li><li><a class="" href="/zh/guides/tour/">语言导览</a></li><li><a class="" href="/zh/guides/emo-ui/intro">EmoUI 指南</a></li></ul></div><div class="sidebar-group"><p class="sidebar-heading">本页目录</p><ul class="page-toc"><li><a href="#go-的简洁">Go 的简洁</a></li><li><a href="#c-的速度">C 的速度</a></li><li><a href="#ruby-的优雅">Ruby 的优雅</a></li><li><a href="#文档如何组织">文档如何组织</a></li><li><a href="#从语言导览开始">从语言导览开始</a></li><li><a href="#然后用-emoui-写界面">然后用 EmoUI 写界面</a></li><li><a href="#阅读路径">阅读路径</a></li></ul></div>
   </aside>
   <div class="sidebar-mask"></div>
   <main class="content">
-<h1 id="emo">Emo 是什么</h1>
+<h1 id="emo-是什么">Emo 是什么</h1>
 <p>Emo 是一门通用编程语言，设计沿三条轴展开：<strong>Go 的简洁、C 的速度、
 Ruby 的优雅</strong>。</p>
-<h2 id="go">Go 的简洁</h2>
+<h2 id="go-的简洁">Go 的简洁</h2>
 <p>Emo 借的是 Go 的<strong>机制</strong>，保留的是自己的<strong>外表</strong>。让一门语言小而可预测
 的那些机制都在这里：</p>
 <ul>
-<li><strong>声明只有一种写法。</strong> 函数和方法用 <code>def</code>，类型用 <code>class</code>，契约用
-  <code>interface</code>，封闭集合用 <code>enum</code>，无状态函数组用 <code>emo</code>。每个调用都有
-  括号。</li>
-<li><strong>结构化接口，没有继承。</strong> 一个类只要方法对得上就满足接口;没有
-  <code>implements</code> 子句，没有父类，也没有方法提升。复用来自组合与鸭子类型
+<li><strong>声明只有一种写法。</strong> 函数和方法用 <code>def</code>，不可变值类型用 <code>struct</code>，可变引用
+  对象用 <code>class</code>，契约用 <code>interface</code>，封闭集合用 <code>enum</code>，无状态函数组用 <code>emo</code>。
+  每个调用都有括号。</li>
+<li><strong>结构化接口，没有继承。</strong> 一个 struct 或 class 只要方法对得上就满足接口;没有
+  <code>implements</code> 子句，没有父类型，也没有方法提升。复用来自组合与鸭子类型
   的函数。</li>
 <li><strong>一套模块系统。</strong> 目录树就是模块树;包是模块前缀;<code>internal/</code> 是唯一
   的隐私规则。没有 import 列表，没有 export 列表，也没有可见性关键字。</li>
-<li><strong>没有泛型机器。</strong> 参数化类型(<code>Array[T]</code>、<code>Map[K, V]</code>、<code>Box[T]</code>)是
-  编译器认识的类型声明词汇;应用依赖推断，很少写出类型。</li>
+<li><strong>没有类型仪式。</strong> 参数化类型是声明词汇，内建容器与 struct 自己的类型参数
+  都一样;每一次使用都按它拿到的类型检查，应用很少写出类型。</li>
 <li><strong>小而全的工具链。</strong> 一个 <code>emo</code> 二进制带着标准库与各编译器。
-  <code>emo build</code> 只需要系统的 C 编译器;<code>emo new</code>、<code>emo run</code>、<code>emo check</code>、
-  <code>emo test</code>、<code>emo doctor</code>、<code>emo docs</code> 与 <code>emo man</code> 组成完整命令集。
-  库没有安装步骤。</li>
+  <code>emo build -t c</code> 只需要系统的 C 编译器;<code>emo new</code>、<code>emo run</code>、<code>emo check</code>、
+  <code>emo test</code>、<code>emo doctor</code> 与 <code>emo man</code> 组成完整
+  命令集。库没有安装步骤。</li>
 </ul>
 <p>Emo 不从 Go 借的是外表：语法、关键字、工具命名都是自己的。机制可以从
 任何语言借;可辨认的单一来源指纹不行。</p>
-<h2 id="c">C 的速度</h2>
-<p>默认构建目标发射 C，并用系统 <code>cc</code> 编译，所以一个程序是独立的原生
+<h2 id="c-的速度">C 的速度</h2>
+<p><code>c</code> 目标发射 C，并用系统 <code>cc</code> 编译，所以一个程序是独立的原生
 二进制——旁边没有 OCaml 运行时，也没有解释器：</p>
 <ul>
-<li><strong>默认原生代码。</strong> <code>emo build</code> 默认目标 <code>c</code>;另外还有 <code>ocaml</code>、
-  <code>typescript</code>、<code>wasm</code>、<code>beam</code>、<code>browser</code>，以及 freestanding 的
-  <code>riscv64</code> 镜像。</li>
+<li><strong>原生代码，一次点名即可。</strong> <code>emo build -t c</code> 目标为 <code>c</code>;另外还有
+  <code>wasm</code>，以及 freestanding 的 <code>riscv64</code> 镜像。</li>
 <li><strong>保证的尾调用。</strong> 循环与尾递归保持原生栈平坦;trampoline 是目标本身
   的一部分，不是提示。</li>
 <li><strong>直接的 C ABI。</strong> <code>foreign def</code> 在 <code>c</code> 上经 C ABI 直接调用 C 符号，
-  没有包装器生成;<code>ocaml</code> 目标则经生成的包装器编组。</li>
+  没有包装器生成。</li>
 <li><strong>裸机。</strong> <code>riscv64</code> 目标假设没有 OS、没有 libc、没有默认运行时——
   语言能写到内核，EmoOS 就建在这上面。</li>
 </ul>
 <p>数字在 <a href="https://github.com/emo-lang/emo/blob/develop/benchmarks/results.md"><code>benchmarks/results.md</code></a>;2026-11-09
 的记录里，<code>fib(30)</code> 在 <code>c</code> 目标上是 26 ms，解释器上是 980 ms;
 一千万次尾循环是 37 ms 对 6.2 s。同样的源码仍然可以构建到
-WebAssembly、TypeScript 与 BEAM。</p>
-<h2 id="ruby">Ruby 的优雅</h2>
+WebAssembly 与裸机 <code>riscv64</code>。</p>
+<h2 id="ruby-的优雅">Ruby 的优雅</h2>
 <p>表达力是一条设计轴，不是装饰：</p>
 <ul>
 <li><strong>字符串可以插值任何表达式</strong>(<code>"hello, ${name}"</code>)，调用可以把尾随块
   作为最后一个实参——回调、迭代与 UI 树背后的唯一记法。</li>
 <li><strong>谓词读起来就是谓词。</strong> 名字以 <code>?</code> 结尾的方法回答 <code>Bool</code>：
   <code>user.is_older?()</code>、<code>ticket.available?()</code>。</li>
-<li><strong>值类型就是值。</strong> 实例不可变;"修改"一个值的方法返回新实例，相等是
-  结构相等。</li>
-<li><strong><code>case</code> 是一门模式语言。</strong> 枚举成员、字面量、元组与 <code>_</code> 按形状匹配，
-  并带 <code>when</code> 守卫;糖形式(<code>:chain</code>、<code>:foreach</code>、<code>:when</code>、<code>:raise</code>)
+<li><strong>值类型就是值，class 就是对象。</strong> struct 实例不可变;"修改"一个值的方法返回新实例，
+  相等是结构相等。class 实例拥有身份、可写字段，<code>==</code> 按身份比较，可选引用用 <code>P.none</code>。</li>
+<li><strong><code>case</code> 是一门模式语言。</strong> 枚举成员（<code>.red</code> 或 <code>Color.red</code>）、字面量与
+  元组按形状匹配，<code>default</code> 兜底剩下的值，并带 <code>when</code> 守卫;糖形式(<code>:chain</code>、<code>:foreach</code>、<code>:when</code>、<code>:raise</code>)
   缩短普通代码已经能写出的形状。</li>
 <li><strong>配置就是 Emo,UI 也是。</strong> 配置文件是一个 Emo 表达式;一棵 EmoUI 树
   就是普通的 Emo 调用。没有模板语言，没有字符串 map，也没有另一套 DSL
@@ -407,9 +409,9 @@ WebAssembly、TypeScript 与 BEAM。</p>
 <p>优雅在代码的形状里，不在借来的语法里：表面是 Emo 自己的，组合笔记
 (<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/emo-ui-composition.md"><code>emo-ui-composition.md</code></a>)记录了 Ruby 式树的想法
 在哪里停下、Emo 自己的数组子节点从哪里开始。</p>
-<h2 id="_1">文档如何组织</h2>
+<h2 id="文档如何组织">文档如何组织</h2>
 <p>文档是 <code>docs/</code> 下的一棵树，中文镜像在 <code>docs/zh-CN/</code>。每页都是普通
-Markdown;其中两套同时嵌入编译器二进制。</p>
+Markdown;其中三套同时嵌入编译器二进制。</p>
 <table>
 <thead>
 <tr>
@@ -428,22 +430,30 @@ Markdown;其中两套同时嵌入编译器二进制。</p>
 </tr>
 <tr>
 <td><a href="https://github.com/emo-lang/emo/tree/develop/docs/zh-CN/intro"><code>docs/intro/</code></a></td>
-<td>语言：语法、类型、模块、包、并发、网络、配置、测试、原生构建、宏，以及语言导览;<code>emo docs</code> 渲染这些页面</td>
+<td>语言：语法、类型、模块、包、并发、网络、配置、测试、原生构建、宏，以及语言导览;<code>emo man</code> 输出这些页面</td>
 </tr>
 <tr>
-<td><a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/stdlib.md"><code>docs/stdlib.md</code></a>、<a href="https://github.com/emo-lang/emo/tree/develop/docs/zh-CN/stdlib"><code>docs/stdlib/</code></a></td>
-<td>标准库：每个包的导览，然后一包一页 API 参考;<code>emo man</code> 渲染这些页面</td>
+<td><a href="https://github.com/emo-lang/emo/tree/develop/docs/zh-CN/lang"><code>docs/lang/</code></a></td>
+<td>语言的核心结构，一种一页——<code>Array</code>、<code>ArrayBuilder</code>、<code>Atomic</code>、<code>Box</code>、<code>Bytes</code>、<code>List</code>、<code>Map</code>、<code>String</code>、<code>Tuple</code>：接口、什么会被拒绝，以及跨进程时的行为;<code>emo man</code> 输出这些页面</td>
 </tr>
 <tr>
-<td><code>docs/*-guide.md</code></td>
-<td>面向任务的指南：<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/httpd-guide.md"><code>httpd-guide</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/emosh-guide.md"><code>emosh-guide</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/plot-guide.md"><code>plot-guide</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/playwright-guide.md"><code>playwright-guide</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/macro-guide.md"><code>macro-guide</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/emo-testing-guide.md"><code>emo-testing-guide</code></a></td>
+<td><a href="/zh/stdlib/"><code>docs/stdlib.md</code></a>、<a href="https://github.com/emo-lang/emo/tree/develop/docs/zh-CN/stdlib"><code>docs/stdlib/</code></a></td>
+<td>标准库：每个包的导览，然后一包一页 API 参考;<code>emo man</code> 输出这些页面</td>
+</tr>
+<tr>
+<td><a href="https://github.com/emo-lang/emo/tree/develop/docs/zh-CN/guide"><code>docs/zh-CN/guide/</code></a></td>
+<td>标准库参考页旁的指南，一项任务一页：<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/guide/plot-guide.md"><code>plot-guide</code></a>;<code>emo man</code> 输出这些页面</td>
+</tr>
+<tr>
+<td><code>docs/*-guide.md</code> 与 <a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/box-and-class.md"><code>docs/box-and-class.md</code></a></td>
+<td>面向任务的指南：<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/httpd-guide.md"><code>httpd-guide</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/emosh-guide.md"><code>emosh-guide</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/playwright-guide.md"><code>playwright-guide</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/macro-guide.md"><code>macro-guide</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/emo-testing-guide.md"><code>emo-testing-guide</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/box-and-class.md"><code>box-and-class</code></a></td>
 </tr>
 <tr>
 <td><a href="/zh/guides/emo-ui/intro"><code>docs/emo-ui/intro.md</code></a></td>
 <td>EmoUI 入门指南</td>
 </tr>
 <tr>
-<td><a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/c-backend.md"><code>docs/c-backend.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/ocaml-backend.md"><code>ocaml-backend.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/demo-targets.md"><code>demo-targets.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/runtime-and-freestanding.md"><code>runtime-and-freestanding.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/toolchain.md"><code>toolchain.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/toolchain-distribution.md"><code>toolchain-distribution.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/lsp.md"><code>lsp.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/gc-heap.md"><code>gc-heap.md</code></a></td>
+<td><a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/c-backend.md"><code>docs/c-backend.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/demo-targets.md"><code>demo-targets.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/runtime-and-freestanding.md"><code>runtime-and-freestanding.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/toolchain.md"><code>toolchain.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/toolchain-distribution.md"><code>toolchain-distribution.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/lsp.md"><code>lsp.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/gc-heap.md"><code>gc-heap.md</code></a></td>
 <td>目标、运行时、工具链、编辑器支持与 GC 堆</td>
 </tr>
 <tr>
@@ -452,7 +462,7 @@ Markdown;其中两套同时嵌入编译器二进制。</p>
 </tr>
 <tr>
 <td><a href="https://github.com/emo-lang/emo/tree/develop/projects"><code>projects/</code></a></td>
-<td>与代码放在一起的项目文档：<a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/README.zh-CN.md">EmoUI</a>、<a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-os/README.zh-CN.md">EmoOS</a>、<a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-desktop/README.zh-CN.md">Emo 桌面</a>、<a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-db/README.zh-CN.md">EmoDB</a>、<a href="https://github.com/emo-lang/emo/tree/develop/projects/emo-shell">Emo shell</a>、<a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-playground/README.zh-CN.md">playground</a></td>
+<td>与代码放在一起的项目文档：<a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/README.zh-CN.md">EmoUI</a>、<a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-os/README.zh-CN.md">EmoOS</a>、<a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-desktop/README.zh-CN.md">Emo 桌面</a>、<a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-db/README.zh-CN.md">EmoDB</a>、<a href="https://github.com/emo-lang/emo/tree/develop/projects/emo-shell">Emo shell</a>、<a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-playground/README.zh-CN.md">playground</a>、<a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-wasm/README.zh-CN.md">Emo Wasm</a></td>
 </tr>
 <tr>
 <td><a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/emo-ui.md"><code>docs/emo-ui.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/emo-db.md"><code>emo-db.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/unkernel.md"><code>unkernel.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/industrial-software.md"><code>industrial-software.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/sql-database.md"><code>sql-database.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/rtos-assessment.md"><code>rtos-assessment.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/xv6.md"><code>xv6.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/visualization.md"><code>visualization.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/math-netlib.md"><code>math-netlib.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/esp32.md"><code>esp32.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/lua-backend.md"><code>lua-backend.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/zig-backend.md"><code>zig-backend.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/noctalia-desktop.md"><code>noctalia-desktop.md</code></a>、<a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/noctalia-v5.md"><code>noctalia-v5.md</code></a></td>
@@ -468,17 +478,27 @@ Markdown;其中两套同时嵌入编译器二进制。</p>
 </tr>
 </tbody>
 </table>
-<p>两个通道读同一批页面：</p>
+<p>Markdown 页面有两个阅读通道，另外还有第三个通道渲染经编译器检查的 API 参考：</p>
 <ul>
-<li><strong>终端里。</strong> <code>emo docs</code> 列出导言页，<code>emo docs &lt;page&gt;</code> 打印其中一页;
-  <code>emo man</code> 对标准库做同样的事(<code>emo man</code>、<code>emo man json</code>、
-  <code>emo man stdlib</code>)。二进制带着这些页面，安装后的编译器身边什么都不
-  需要。</li>
-<li><strong>网页上。</strong> <a href="https://docs.emo-lang.cn/">https://docs.emo-lang.cn/</a> 提供由本树构建的指南：
-  语言导览在 <a href="https://docs.emo-lang.cn/guides/tour/">https://docs.emo-lang.cn/guides/tour/</a>，EmoUI 指南在
-  <a href="https://docs.emo-lang.cn/guides/emo-ui/intro">https://docs.emo-lang.cn/guides/emo-ui/intro</a>;中文页加 <code>/zh/</code> 前缀。</li>
+<li><strong>终端里。</strong> <code>emo man</code> 列出二进制携带的页面，<code>emo man &lt;page&gt;</code> 读其中
+  一页——一个包(<code>emo man json</code>)、一页介绍页(<code>emo man syntax</code>)，或一个
+  核心结构(<code>emo man ArrayBuilder</code>)。在终端上页面排版成一张 man page;
+  走管道时按原样输出为它本来的 Markdown。二进制带着这些页面，安装后的
+  编译器身边什么都不需要。</li>
+<li><strong>网页上的指南。</strong> <a href="https://docs.emo-lang.cn/">https://docs.emo-lang.cn/</a> 发布由本树 Markdown
+  构建的页面：语言导览在 <a href="https://docs.emo-lang.cn/guides/tour/">https://docs.emo-lang.cn/guides/tour/</a>，语言
+  参考在 <code>/intro/</code> 下，核心类型指南在 <code>/lang/</code> 下，包使用指南在
+  <code>/stdlib/</code> 下（<a href="https://docs.emo-lang.cn/stdlib/">https://docs.emo-lang.cn/stdlib/</a>），EmoUI 指南在
+  <a href="https://docs.emo-lang.cn/guides/emo-ui/intro">https://docs.emo-lang.cn/guides/emo-ui/intro</a>；中文页加 <code>/zh/</code> 前缀。</li>
+<li><strong>网页上的 API 参考。</strong> <a href="https://docs.emo-lang.cn/zh/api/">https://docs.emo-lang.cn/zh/api/</a>（英文：
+  <a href="https://docs.emo-lang.cn/api/">https://docs.emo-lang.cn/api/</a>）覆盖全部 43 个标准库包的公开函数、
+  方法、struct、class、interface 和 enum，给出参数类型、返回值类型、
+  字段类型、用法示例和精确到行的源码链接。内建函数、核心类型方法与内置
+  <code>emo</code> 命名空间在 <a href="https://docs.emo-lang.cn/zh/api/core/">https://docs.emo-lang.cn/zh/api/core/</a>。站点构建时
+  （<code>just docs-site</code>）签名直接从编译器 AST 提取并经 <code>Emo_check</code> 检查；
+  <code>just api-docs-check</code> 校验示例与全站链接。</li>
 </ul>
-<h2 id="_2">从语言导览开始</h2>
+<h2 id="从语言导览开始">从语言导览开始</h2>
 <p><a href="/zh/guides/tour/"><code>docs/intro/tour.md</code></a> 是从"我听说过 Emo"到"我能写程序"
 的最短路径。它是一份可以读、也可以跑的程序：每个 <code>run</code> 块都会编译成
 Wasm，并由 <code>just tour</code> 逐字节比较输出，所以正文不会和语言脱节。</p>
@@ -487,7 +507,7 @@ Wasm，并由 <code>just tour</code> 逐字节比较输出，所以正文不会�
 <li>值与绑定、字符串;</li>
 <li>控制流;</li>
 <li>函数、箭头块与元组;</li>
-<li>类与结构化接口;</li>
+<li>struct 与结构化接口;</li>
 <li>枚举与 <code>case</code>;</li>
 <li>集合(<code>Array</code>、<code>ArrayBuilder</code>、<code>Map</code>);</li>
 <li>错误即值：<code>(R.ok, ...)</code> / <code>(R.error, ...)</code>;</li>
@@ -496,9 +516,9 @@ Wasm，并由 <code>just tour</code> 逐字节比较输出，所以正文不会�
 <li>一个把它们合在一起的小业务切片。</li>
 </ul>
 <p>三种读法：在编辑器里读 <a href="/zh/guides/tour/"><code>docs/intro/tour.md</code></a>;在终端里
-<code>emo docs tour</code>;或在网页上读 <a href="https://docs.emo-lang.cn/guides/tour/">https://docs.emo-lang.cn/guides/tour/</a>
+<code>emo man tour</code>;或在网页上读 <a href="https://docs.emo-lang.cn/guides/tour/">https://docs.emo-lang.cn/guides/tour/</a>
 (中文：<a href="https://docs.emo-lang.cn/zh/guides/tour/">https://docs.emo-lang.cn/zh/guides/tour/</a>)。</p>
-<h2 id="emoui">然后用 EmoUI 写界面</h2>
+<h2 id="然后用-emoui-写界面">然后用 EmoUI 写界面</h2>
 <p><a href="/zh/guides/emo-ui/intro"><code>docs/emo-ui/intro.md</code></a> 是 EmoUI 的入门指南。它从零
 构建两个应用，并给出完整代码：</p>
 <ol>
@@ -508,14 +528,14 @@ Wasm，并由 <code>just tour</code> 逐字节比较输出，所以正文不会�
    新 model，以及一行等宽按钮。</li>
 </ol>
 <p>指南里两者都跑在 macOS/AppKit 窗口上;同一份 <code>view</code> 与 <code>update</code> 换个
-后端就搬到 GTK 4 窗口、终端、服务端页面或浏览器——这条接缝在指南和
+后端就搬到 GTK 4 窗口——这条接缝在指南和
 <a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/README.zh-CN.md"><code>projects/emo-ui/README.md</code></a> 里
-解释。完整的演算应用、七个后端入口共享一个 app 模块，在
+解释。完整的演算应用、四个后端入口共享一个 app 模块，在
 <a href="https://github.com/emo-lang/emo/tree/develop/projects/emo-ui/apps/calculator"><code>projects/emo-ui/apps/calculator/</code></a>。</p>
 <p>读它：<a href="/zh/guides/emo-ui/intro"><code>docs/emo-ui/intro.md</code></a>，或网页
 <a href="https://docs.emo-lang.cn/guides/emo-ui/intro">https://docs.emo-lang.cn/guides/emo-ui/intro</a>(中文：
 <a href="https://docs.emo-lang.cn/zh/guides/emo-ui/intro">https://docs.emo-lang.cn/zh/guides/emo-ui/intro</a>)。</p>
-<h2 id="_3">阅读路径</h2>
+<h2 id="阅读路径">阅读路径</h2>
 <table>
 <thead>
 <tr>
@@ -526,7 +546,11 @@ Wasm，并由 <code>just tour</code> 逐字节比较输出，所以正文不会�
 <tbody>
 <tr>
 <td>开始学这门语言</td>
-<td><a href="/zh/guides/tour/"><code>docs/intro/tour.md</code></a>，然后 <a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/intro/syntax.md"><code>docs/intro/syntax.md</code></a></td>
+<td><a href="/zh/guides/tour/"><code>docs/intro/tour.md</code></a>，然后 <a href="/zh/intro/syntax/"><code>docs/intro/syntax.md</code></a></td>
+</tr>
+<tr>
+<td>在 <code>Box</code>、<code>class</code> 与 <code>struct</code> 之间做选择</td>
+<td><a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/box-and-class.md"><code>docs/box-and-class.md</code></a>、<a href="/zh/lang/box/"><code>docs/lang/box.md</code></a></td>
 </tr>
 <tr>
 <td>做一个用户界面</td>
@@ -534,7 +558,7 @@ Wasm，并由 <code>just tour</code> 逐字节比较输出，所以正文不会�
 </tr>
 <tr>
 <td>使用标准库</td>
-<td><a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/stdlib.md"><code>docs/stdlib.md</code></a> 与 <code>emo man &lt;package&gt;</code></td>
+<td><a href="/zh/stdlib/"><code>docs/stdlib.md</code></a>、<a href="https://docs.emo-lang.cn/zh/api/">Web API 参考</a> 与 <code>emo man &lt;package&gt;</code></td>
 </tr>
 <tr>
 <td>研究目标与系统</td>
@@ -651,5 +675,6 @@ document.querySelectorAll('pre').forEach(function (pre) {
   }
 })();
 </script>
+
 </body>
 </html>

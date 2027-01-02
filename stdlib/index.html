@@ -1,0 +1,2071 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Standard Library</title>
+<meta name="description" content="The standard library is a set of packages the compiler ships with: they live in the bundled registry and resolve like any other dependency — every one is…">
+<link rel="icon" href="/logo.png">
+<script>
+(function () {
+  try {
+    if (localStorage.getItem('emo-theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+:root {
+  --bg: #ffffff;
+  --panel: #f6f8fa;
+  --sunk: #f6f8fa;
+  --line: #eaecef;
+  --text: #2c3e50;
+  --dim: #6a737d;
+  --accent: #3eaf7c;
+  --accent-dim: #c6e8d8;
+  --header-bg: rgba(255, 255, 255, 0.92);
+  --code-text: #476582;
+  --strong: #2c3e50;
+  --out-bg: #f0f9f4;
+  --out-text: #2d6a4f;
+  --on-accent: #ffffff;
+  --sidebar-bg: #f7f8fa;
+  --navbar-h: 3.2rem;
+  --mono: "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", Arial, sans-serif;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #1e1e20;
+  --panel: #252529;
+  --sunk: #252529;
+  --line: #3a3a3f;
+  --text: #eaecef;
+  --dim: #9da5b0;
+  --accent: #4fc08d;
+  --accent-dim: #2f6b4f;
+  --header-bg: rgba(30, 30, 32, 0.92);
+  --code-text: #c8d3e0;
+  --strong: #ffffff;
+  --out-bg: #1e2a24;
+  --out-text: #a8d8c2;
+  --on-accent: #0b120e;
+  --sidebar-bg: #202024;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* ---- navbar ---- */
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: var(--navbar-h);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 1.5rem;
+  background: var(--header-bg);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--line);
+}
+.site-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  white-space: nowrap;
+}
+.site-name span { color: var(--accent); }
+.site-name:hover { text-decoration: none; }
+.nav-links { display: flex; align-items: center; gap: 1.2rem; margin-left: 1rem; font-size: 0.82rem; }
+.nav-link { color: var(--text); }
+.nav-link:hover { color: var(--accent); text-decoration: none; }
+.nav-link.active { color: var(--accent); font-weight: 600; }
+.nav-controls { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; }
+.menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  padding: 0;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.menu-toggle svg { width: 1.1rem; height: 1.1rem; }
+.lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  line-height: 1;
+}
+.lang-toggle .lang { display: inline-block; padding: 0.35rem 0.5rem; color: var(--dim); }
+.lang-toggle a.lang:hover { color: var(--text); background: var(--panel); text-decoration: none; }
+.lang-toggle .lang.active { color: var(--on-accent); background: var(--accent); font-weight: 600; }
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.theme-toggle:hover { color: var(--accent); }
+.theme-toggle svg { width: 0.9rem; height: 0.9rem; display: block; }
+.github-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  color: var(--dim);
+  border-radius: 6px;
+}
+.github-link:hover { color: var(--text); background: var(--panel); text-decoration: none; }
+.github-link svg { width: 0.95rem; height: 0.95rem; display: block; }
+.theme-toggle .icon-sun { display: none; }
+.theme-toggle .icon-moon { display: block; }
+[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+
+/* ---- page: sidebar + content ---- */
+.page { display: grid; grid-template-columns: 14.4rem minmax(0, 1fr); align-items: start; }
+.sidebar {
+  position: sticky;
+  top: var(--navbar-h);
+  height: calc(100vh - var(--navbar-h));
+  overflow-y: auto;
+  padding: 1.25rem 0.75rem 1.75rem;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--line);
+  font-size: 0.82rem;
+}
+.sidebar-group { margin-bottom: 1.75rem; }
+.sidebar-heading {
+  margin: 0.2rem 0 0.4rem 0.6rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.page-toc { list-style: none; margin: 0; padding: 0; }
+.page-toc ul { list-style: none; margin: 0; padding-left: 0.85rem; }
+.page-toc li { margin: 0.15rem 0; }
+.page-toc a {
+  display: block;
+  padding: 0.18rem 0.6rem;
+  color: var(--dim);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+.page-toc a:hover { color: var(--accent); text-decoration: none; }
+.page-toc a.active { color: var(--accent); font-weight: 600; }
+.sidebar-mask { display: none; }
+
+/* ---- content ---- */
+.content {
+  min-width: 0;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 1.75rem 2rem 3.5rem;
+  overflow-wrap: break-word;
+}
+.content h1 { font-size: 1.85rem; line-height: 1.3; margin: 0 0 0.8rem; }
+.content h2 {
+  font-size: 1.35rem;
+  line-height: 1.35;
+  margin: 2rem 0 0.75rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--line);
+}
+.content h3 { font-size: 1.1rem; margin: 1.5rem 0 0.6rem; }
+.content h1, .content h2, .content h3 { font-weight: 600; }
+.content h1, .content h2, .content h3 { scroll-margin-top: calc(var(--navbar-h) + 0.75rem); }
+.content p { margin: 0.8rem 0; }
+.content ul, .content ol { margin: 0.8rem 0; padding-left: 1.4rem; }
+.content li { margin: 0.25rem 0; }
+.content strong { font-weight: 600; color: var(--strong); }
+.content img { max-width: 100%; }
+code {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  color: var(--code-text);
+  background: var(--panel);
+  padding: 0.2rem 0.4rem;
+  border-radius: 3px;
+}
+pre {
+  position: relative;
+  margin: 0.9rem 0;
+  padding: 1rem 1.25rem;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: auto;
+}
+pre code {
+  display: block;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--code-text);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  white-space: pre;
+}
+pre.output { background: var(--out-bg); border-color: var(--accent-dim); }
+pre.output code { color: var(--out-text); }
+pre .copy {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.15rem 0.45rem;
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  color: var(--dim);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+pre:hover .copy { opacity: 1; }
+pre .copy:hover { color: var(--accent); }
+table { width: 100%; border-collapse: collapse; margin: 0.9rem 0; font-size: 0.8rem; }
+th, td { border: 1px solid var(--line); padding: 0.5em 0.8em; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+blockquote {
+  margin: 1rem 0;
+  padding: 0.2rem 0.9rem;
+  border-left: 0.2rem solid var(--line);
+  color: var(--dim);
+}
+hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
+.header-anchor {
+  float: left;
+  margin-left: -1em;
+  color: var(--accent);
+  opacity: 0;
+  text-decoration: none;
+}
+.content h2:hover .header-anchor, .content h3:hover .header-anchor { opacity: 1; text-decoration: none; }
+.page-footer {
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 0.75rem;
+}
+.page-footer p { margin: 0.25rem 0; }
+
+@media (max-width: 900px) {
+  .nav-links { display: none; }
+  .menu-toggle { display: inline-flex; }
+  .navbar { padding: 0 1rem; gap: 0.6rem; }
+  .site-name { font-size: 1.05rem; }
+  .page { grid-template-columns: 1fr; }
+  .sidebar {
+    position: fixed;
+    top: var(--navbar-h);
+    left: 0;
+    width: 80%;
+    max-width: 20rem;
+    height: calc(100vh - var(--navbar-h));
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    z-index: 30;
+    box-shadow: 2px 0 8px rgba(0, 0, 0, 0.12);
+  }
+  body.sidebar-open .sidebar { transform: none; }
+  .sidebar-mask {
+    display: none;
+    position: fixed;
+    inset: var(--navbar-h) 0 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 25;
+  }
+  body.sidebar-open .sidebar-mask { display: block; }
+  .content { padding: 1.25rem 1rem 2.5rem; }
+  .content h1 { font-size: 1.6rem; }
+  table { display: block; overflow-x: auto; }
+  th, td { overflow-wrap: anywhere; }
+}
+
+.sidebar-sections { margin-bottom: 0.5rem; }
+.sidebar-sections a { font-size: 0.79rem; }
+</style>
+</head>
+<body>
+<header class="navbar">
+  <button class="menu-toggle" type="button" aria-label="Menu" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+  </button>
+  <a class="site-name" href="/">emo<span>.docs</span></a>
+  <nav class="nav-links"><a class="nav-link" href="/">Overview</a><a class="nav-link" href="/intro/">Language</a><a class="nav-link" href="/api/">API Reference</a><a class="nav-link active" href="/stdlib/">Stdlib Guide</a><a class="nav-link" href="/guides/emo-ui/intro">EmoUI</a></nav>
+  <div class="nav-controls">
+    <div class="lang-toggle" role="group" aria-label="Language"><span class="lang active" aria-current="true">EN</span><a class="lang" href="/zh/stdlib/">中文</a></div>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme" data-label-light="Switch to light theme" data-label-dark="Switch to dark theme">
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+    <a class="github-link" href="https://github.com/emo-lang/emo" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+    </a>
+  </div>
+</header>
+<div class="page">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-group"><p class="sidebar-heading">Documentation</p><ul class="page-toc sidebar-sections"><li><a class="" href="/intro/">Language reference</a></li><li><a class="" href="/lang/">Core types guide</a></li><li><a class="" href="/api/">API Reference</a></li><li><a class="active" href="/stdlib/">Stdlib guides</a></li><li><a class="" href="/guides/tour/">Language tour</a></li><li><a class="" href="/guides/emo-ui/intro">EmoUI guide</a></li></ul></div><div class="sidebar-group"><p class="sidebar-heading">On this page</p><ul class="page-toc"><li><a href="#the-emo-runtime-namespace">The emo runtime namespace</a></li><li><a href="#the-file-package">The file package</a></li><li><a href="#the-os-package">The os package</a></li><li><a href="#the-dotenv-package">The dotenv package</a></li><li><a href="#the-io-package">The io package</a></li><li><a href="#the-bytes-package">The bytes package</a></li><li><a href="#the-bufio-package">The bufio package</a></li><li><a href="#the-net-package">The net package</a></li><li><a href="#the-http-package">The http package</a></li><li><a href="#the-httpd-package">The httpd package</a></li><li><a href="#the-valkey-package">The valkey package</a></li><li><a href="#the-websocket-package">The websocket package</a></li><li><a href="#the-playwright-package">The playwright package</a></li><li><a href="#the-json-package">The json package</a></li><li><a href="#the-yaml-package">The yaml package</a></li><li><a href="#the-toml-package">The toml package</a></li><li><a href="#the-xml-package">The xml package</a></li><li><a href="#the-dom-package">The dom package</a></li><li><a href="#the-template-package">The template package</a></li><li><a href="#the-config-package">The config package</a></li><li><a href="#the-base64-package">The base64 package</a></li><li><a href="#the-hex-package">The hex package</a></li><li><a href="#the-crypto-package">The crypto package</a></li><li><a href="#the-rand-package">The rand package</a></li><li><a href="#the-uuid-package">The uuid package</a></li><li><a href="#the-csv-package">The csv package</a></li><li><a href="#the-float-package">The float package</a></li><li><a href="#the-math-package">The math package</a></li><li><a href="#the-fastmath-package">The fastmath package</a></li><li><a href="#the-quad-package">The quad package</a></li><li><a href="#the-plot-package">The plot package</a></li><li><a href="#the-canvas-package">The canvas package</a></li><li><a href="#the-slog-package">The slog package</a></li><li><a href="#the-sync-package">The sync package</a></li><li><a href="#the-time-package">The time package</a></li><li><a href="#the-sql-package">The sql package</a></li><li><a href="#the-postgres-package">The postgres package</a></li><li><a href="#the-sqlite3-package">The sqlite3 package</a></li><li><a href="#the-term-package">The term package</a></li><li><a href="#the-wayland-package">The wayland package</a></li><li><a href="#the-syscall-package">The syscall package</a></li><li><a href="#the-wasm-package">The wasm package</a></li><li><a href="#the-gc-package">The gc package</a></li><li><a href="#the-lexer-package">The lexer package</a></li></ul></div>
+  </aside>
+  <div class="sidebar-mask"></div>
+  <main class="content">
+<h1 id="the-standard-library">The Standard Library</h1>
+<p>The standard library is a set of packages the compiler ships with:
+they live in the bundled registry and resolve like any other
+dependency — every one is versioned, and every one is pinned in the
+manifest's <code>deps</code> block. Using one is that pin plus <code>import</code>:</p>
+<pre><code class="language-emo">// package.emo
+deps {
+  &quot;json&quot; = &quot;0.1.0&quot;
+}
+</code></pre>
+<pre><code class="language-emo">import &quot;json&quot;
+</code></pre>
+<p>An <code>import</code> the manifest does not pin is a compile error (E5006) whose
+message names the line to add; the packages the required one depends
+on come through its own manifest. A package whose <code>targets</code> do not
+include the build's target is refused at resolution time — the format
+packages run everywhere, the systems packages declare a Unix-shaped
+host, and the network packages declare <code>c</code>.</p>
+<p>The REPL is the one require without a manifest: a session pins
+nothing, so a stdlib name resolves straight from the bundled registry
+(<code>import "math"</code>, then <code>math.pow(2.0, 10.0)</code> answers). A scoped name
+or a name the standard library does not carry refuses there (E5015)
+with the project path — registry packages stay a manifest's business.</p>
+<p>Two conventions hold across every package:</p>
+<ul>
+<li><strong>Expected failures are values; violations raise.</strong> A call that can
+  fail for data reasons returns <code>(R.ok, value)</code> or <code>(R.error, reason)</code>
+  — the reason a String that begins with the package name and a colon
+  (<code>json: expected array element at byte 3</code>, <code>os: open_write
+  notes.txt: Permission denied</code>; <code>file</code> errors surface as <code>os:</code>
+  because the shared os runtime performs the syscall). No error codes,
+  no nil. A raise is reserved for contract violations: <code>Exception</code> is
+  the one exception struct; <code>Exception.with_data</code> carries a <code>data</code> Map
+  of machine-readable context instead of message concatenation, and a
+  raise ends the process. End of stream is not an error: the empty
+  string ends a stream.</li>
+<li><strong>Pure Emo where the language suffices.</strong> The format packages and
+  the codec are written in Emo over the shared runtimes, so every
+  target they declare answers byte-for-byte identically. <code>os</code> and
+  <code>file</code> dispatch to the runtime's implementations, backed by POSIX;
+  <code>net</code> and <code>http</code> dispatch to runtime implementations too,
+  POSIX-backed on <code>c</code>.</li>
+</ul>
+<h2 id="the-emo-runtime-namespace">The <code>emo</code> runtime namespace</h2>
+<p>The compiler ships one namespace no package owns: <code>emo</code>, the runtime's
+doors. A package that needs the host wraps one door and nothing else —
+<code>file.read</code> is <code>return emo.file_read(path)</code>, and its <code>write</code> is the same
+shape; <code>os</code>, <code>net</code>, <code>rand</code>, and <code>time</code> call their doors the same way.
+<code>emo</code> is built in: no <code>dep</code> entry, no <code>import</code>, no version. Every
+program may call it; a name the namespace does not carry is a compile
+error, and a bare door name (<code>file_read(...)</code>) is not defined at all.</p>
+<p>The packages:</p>
+<table>
+<thead>
+<tr>
+<th>Package</th>
+<th>What it gives you</th>
+<th>Targets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#the-file-package"><code>file</code></a></td>
+<td>whole-file read and write</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-os-package"><code>os</code></a></td>
+<td>processes, pipes, descriptor plumbing, environment, signals, file handles and raw fd IO, directories</td>
+<td><code>c</code>, <code>wasm</code> (fd/directory half)</td>
+</tr>
+<tr>
+<td><a href="#the-dotenv-package"><code>dotenv</code></a></td>
+<td><code>.env</code> files: strict parse and layered loading into the process environment</td>
+<td><code>c</code></td>
+</tr>
+<tr>
+<td><a href="#the-io-package"><code>io</code></a></td>
+<td>the stream shapes: <code>Reader</code> and <code>Writer</code></td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-bytes-package"><code>bytes</code></a></td>
+<td>in-memory streams over strings</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-bufio-package"><code>bufio</code></a></td>
+<td>buffered readers and writers over any stream</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-net-package"><code>net</code></a></td>
+<td>TCP, UDP, Unix-domain sockets, DNS, TLS</td>
+<td><code>c</code></td>
+</tr>
+<tr>
+<td><a href="#the-http-package"><code>http</code></a></td>
+<td>HTTP client</td>
+<td><code>c</code></td>
+</tr>
+<tr>
+<td><a href="#the-httpd-package"><code>httpd</code></a></td>
+<td>HTTP server</td>
+<td><code>c</code></td>
+</tr>
+<tr>
+<td><a href="#the-valkey-package"><code>valkey</code></a></td>
+<td>Valkey client, RESP2</td>
+<td><code>c</code></td>
+</tr>
+<tr>
+<td><a href="#the-websocket-package"><code>websocket</code></a></td>
+<td>WebSocket client and server halves, RFC 6455</td>
+<td><code>c</code></td>
+</tr>
+<tr>
+<td><a href="#the-playwright-package"><code>playwright</code></a></td>
+<td>Playwright client, the driver's channel protocol over <code>run-server</code></td>
+<td><code>c</code></td>
+</tr>
+<tr>
+<td><a href="#the-json-package"><code>json</code></a></td>
+<td>JSON decode and encode</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-yaml-package"><code>yaml</code></a></td>
+<td>YAML 1.2 (core schema) decode and encode</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-toml-package"><code>toml</code></a></td>
+<td>TOML 1.1.0 decode and encode</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-xml-package"><code>xml</code></a></td>
+<td>XML decode and encode</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-dom-package"><code>dom</code></a></td>
+<td>HTML parse (strict or relaxed) and CSS-selector query</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-template-package"><code>template</code></a></td>
+<td>text with holes rendered from a Map context, strict at every step</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-config-package"><code>config</code></a></td>
+<td>the configuration profile: hermetic, budgeted expression evaluation with host-defined schemas</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-base64-package"><code>base64</code></a></td>
+<td>RFC 4648 base64 codec</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-hex-package"><code>hex</code></a></td>
+<td>the hex codec: bytes to lowercase hex text and back</td>
+<td><code>c</code>, <code>wasm</code>, <code>riscv64</code></td>
+</tr>
+<tr>
+<td><a href="#the-crypto-package"><code>crypto</code></a></td>
+<td>SHA-2/SHA-3, HMAC, HKDF/PBKDF2, ChaCha20-Poly1305, AES-GCM, Ed25519, X25519</td>
+<td><code>c</code>, <code>wasm</code>, <code>riscv64</code></td>
+</tr>
+<tr>
+<td><a href="#the-rand-package"><code>rand</code></a></td>
+<td>OS entropy and a deterministic HMAC-DRBG stream</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-uuid-package"><code>uuid</code></a></td>
+<td>RFC 9562 UUIDs: v4/v7/v3/v5, the strict text and byte forms</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-csv-package"><code>csv</code></a></td>
+<td>RFC 4180 CSV records, UTF-8</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-float-package"><code>float</code></a></td>
+<td>exact binary64 and decimal-text conversion</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-math-package"><code>math</code></a></td>
+<td>float scalars, transcendentals, complex, FFT, BLAS1, dense solver</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-fastmath-package"><code>fastmath</code></a></td>
+<td>the host libm: <code>math</code>'s scalars at native speed</td>
+<td><code>c</code></td>
+</tr>
+<tr>
+<td><a href="#the-quad-package"><code>quad</code></a></td>
+<td>QUADPACK adaptive quadrature behind a scalar callback</td>
+<td><code>c</code></td>
+</tr>
+<tr>
+<td><a href="#the-plot-package"><code>plot</code></a></td>
+<td>declarative 2D charts rendered to SVG</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-canvas-package"><code>canvas</code></a></td>
+<td>the wasm target's drawing surface: seven Canvas 2D doors</td>
+<td><code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-slog-package"><code>slog</code></a></td>
+<td>structured logging, logfmt or JSON</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-sync-package"><code>sync</code></a></td>
+<td>a wait group: let a process wait for N units of work</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-time-package"><code>time</code></a></td>
+<td>the wall clock, the monotonic clock, the calendar, and the timing family</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-sql-package"><code>sql</code></a></td>
+<td>SQL text to an abstract syntax tree</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+<tr>
+<td><a href="#the-sqlite3-package"><code>sqlite3</code></a></td>
+<td>SQLite: prepared statements, stepped rows</td>
+<td><code>c</code></td>
+</tr>
+<tr>
+<td><a href="#the-postgres-package"><code>postgres</code></a></td>
+<td>PostgreSQL client over libpq: <code>$1</code> params, value errors</td>
+<td><code>c</code></td>
+</tr>
+<tr>
+<td><a href="#the-term-package"><code>term</code></a></td>
+<td>terminal input: lines, raw mode, key events, size</td>
+<td><code>c</code></td>
+</tr>
+<tr>
+<td><a href="#the-wayland-package"><code>wayland</code></a></td>
+<td>the Wayland client protocol: codec, core and xdg-shell tables, shm</td>
+<td><code>c</code></td>
+</tr>
+<tr>
+<td><a href="#the-syscall-package"><code>syscall</code></a></td>
+<td>the EmoOS gate's user side: the typed <code>ecall</code> surface</td>
+<td><code>riscv64</code></td>
+</tr>
+<tr>
+<td><a href="#the-wasm-package"><code>wasm</code></a></td>
+<td>a WebAssembly runtime in Emo: decode, validate, execute, host imports</td>
+<td><code>c</code></td>
+</tr>
+<tr>
+<td><a href="#the-gc-package"><code>gc</code></a></td>
+<td>the GC heap's collector: tagged accessors over the machine object model, mark-sweep with cycle reclamation</td>
+<td>the interpreter run, <code>c</code>, <code>riscv64</code></td>
+</tr>
+<tr>
+<td><a href="#the-lexer-package"><code>lexer</code></a></td>
+<td>lossless Emo source lexer: compiler tokens, comments, line breaks, positions, and directives</td>
+<td><code>c</code>, <code>wasm</code></td>
+</tr>
+</tbody>
+</table>
+<p>"both hosted targets" means <code>c</code> and <code>wasm</code>, the targets most packages
+declare; the table names each package's own list. It is the package's
+list, not the language's: the interpreter evaluates a program without
+producing an artifact, and the full build-target set — <code>c</code>, <code>wasm</code>,
+<code>riscv64</code> — is walked end to end in
+<a href="https://github.com/emo-lang/emo/blob/develop/docs/demo-targets.md"><code>docs/demo-targets.md</code></a>.</p>
+<p>All packages are version 0.1.0. Each has a full API reference under
+<a href="https://github.com/emo-lang/emo/tree/develop/docs/stdlib"><code>docs/stdlib/</code></a> (Chinese translations under
+<a href="https://github.com/emo-lang/emo/tree/develop/docs/zh-CN/stdlib"><code>docs/zh-CN/stdlib/</code></a>), and every package a program
+calls on its own has a runnable demo under <code>examples/</code>. The same pages
+ride the compiler binary: <code>emo man &lt;package&gt;</code> renders one in the
+terminal, and <code>emo man</code> lists them (see
+<a href="https://github.com/emo-lang/emo/blob/develop/docs/toolchain.md"><code>docs/toolchain.md</code></a>).</p>
+<h2 id="the-file-package">The <code>file</code> package</h2>
+<p>Direct-style whole-file IO on the scheduler: read a file in one call,
+write one in another. Paths are taken as given (relative paths
+resolve against the process's working directory).</p>
+<pre><code class="language-emo">def read(path String) (R, String)
+def write(path String, contents String) (R, Int64)
+</code></pre>
+<p><code>read</code> answers the file's bytes, or <code>(R.error, reason)</code> when the file
+is missing or unreadable. <code>write</code> creates or truncates, writes every
+byte, and answers how many were written. For anything streamed,
+buffered, or appended, use <code>os</code> and <code>bufio</code> underneath — <code>file</code> is the
+one-shot shape.</p>
+<pre><code class="language-emo">import &quot;file&quot;
+
+const (R.ok, n) = file.write(&quot;notes.txt&quot;, &quot;hello from disk\n&quot;)
+const (R.ok, text) = file.read(&quot;notes.txt&quot;)
+println(text)
+</code></pre>
+<p>Reference: <a href="/stdlib/file/"><code>docs/stdlib/file.md</code></a> · Demo:
+<code>examples/file_read</code>.</p>
+<h2 id="the-os-package">The <code>os</code> package</h2>
+<p>The process-level surface: process ids, <code>fork</code>, <code>execv</code>, <code>execvp</code>,
+<code>waitpid</code>, pipes, descriptor plumbing, the environment, the signals,
+the working directory, directory listing, and raw (unbuffered,
+fd-based) file IO — the machinery a systems program needs before it
+can build anything else.</p>
+<pre><code class="language-emo">def getpid() Int64
+def getppid() Int64
+def fork() (R, Int64)
+def waitpid(pid Int64) (Int64, Int64)
+def execv(path String, argv Array[String]) Void
+def _exit(status Int64) Void
+
+def pipe() (R, (File, File))
+
+def open_read(path String) (R, File)
+def open_write(path String) (R, File)
+def open_append(path String) (R, File)
+def file(fd Int64) File
+def stdin() File
+def stdout() File
+def stderr() File
+def read(fd Int64, n Int64) (R, String)
+def write(fd Int64, data String) (R, Int64)
+def close(fd Int64) (R, Int64)
+
+def list_dir(path String) (R, Array[String])
+def mkdir(path String) (R, Int64)
+def rmdir(path String) (R, Int64)
+def unlink(path String) (R, Int64)
+def rename(old_path String, new_path String) (R, Int64)
+def getcwd() String
+def chdir(path String) (R, Int64)
+</code></pre>
+<p><code>fork()</code> answers <code>(R.ok, pid)</code> — the child sees <code>0</code>, the parent the
+child's pid — and the child leaves through <code>_exit</code>. <code>waitpid(pid)</code>
+answers <code>(pid, status)</code> with the kernel's raw 16-bit status word,
+decoded by the <code>wait_exited</code> / <code>wait_exit_code</code> / <code>wait_signaled</code> /
+<code>wait_signal</code> / <code>wait_stopped</code> / <code>wait_stop_signal</code> helpers.
+<code>open_write</code> creates or truncates, <code>open_append</code> creates or appends;
+<code>read</code> answers up to <code>n</code> bytes and the empty string at end of file.
+<code>list_dir</code> answers byte-order sorted entry names without <code>.</code> and
+<code>..</code>, the same order on both targets.</p>
+<p>The <code>open_*</code> doors and both ends of <code>pipe</code> answer a <code>File</code> — the
+stream layer, <code>io.Reader</code> and <code>io.Writer</code> by shape, with <code>read</code>,
+<code>write</code>, and <code>close</code> raising the errno reason. <code>stdin()</code>, <code>stdout()</code>,
+and <code>stderr()</code> are the process's own three; <code>file(fd)</code> wraps a
+descriptor the program already holds, and <code>File.fd()</code> goes back to the
+number for <code>dup2</code>. The raw <code>read</code> / <code>write</code> / <code>close</code> calls keep the
+<code>(R.ok, value)</code> split for code that decides what a failure means.</p>
+<p>Targets: <code>["c", "wasm"]</code>. Reference:
+<a href="/stdlib/os/"><code>docs/stdlib/os.md</code></a> · Demo: <code>examples/os_demo</code>.</p>
+<h2 id="the-dotenv-package">The <code>dotenv</code> package</h2>
+<p>The <code>.env</code> reader and process-environment loader: strict <code>KEY=VALUE</code>
+files with an optional <code>export</code> prefix, <code>#</code> comments, and unquoted,
+single-quoted, or double-quoted values (quoted values may span lines;
+double quotes carry the <code>\n</code>, <code>\r</code>, <code>\t</code>, <code>\"</code>, and <code>\\</code> escapes).
+Values are literal — there is no <code>${VAR}</code> expansion — and data failures
+are values, with every parse error carrying its line and column.</p>
+<pre><code class="language-emo">def parse(text String) (R, Map[String, String])
+def read(path String) (R, Map[String, String])
+def load(path String) (R, Int64)
+def overload(path String) (R, Int64)
+def load_files(paths Array[String]) (R, Int64)
+def overload_files(paths Array[String]) (R, Int64)
+def load_env(environment String) (R, Int64)
+</code></pre>
+<p><code>load</code> and <code>load_files</code> leave variables the process already carries
+alone; <code>overload</code> and <code>overload_files</code> replace them. <code>load_files</code> reads
+its paths in order (a later file wins over an earlier one), and
+<code>load_env("production")</code> reads <code>.env.production</code> alone — no implicit
+<code>.env</code> or <code>.env.local</code>; layer files by naming them explicitly. Every
+loader reads and parses all files before setting any variable and
+answers how many variables it wrote.</p>
+<p>Targets: <code>["c"]</code>. Reference:
+<a href="/stdlib/dotenv/"><code>docs/stdlib/dotenv.md</code></a> · Demo:
+<code>examples/dotenv_demo</code>.</p>
+<h2 id="the-io-package">The <code>io</code> package</h2>
+<p>The stream vocabulary: two one-method interfaces, no implementation
+and no dependency. <code>read(n)</code> answers up to <code>n</code> bytes — the empty
+string at end of stream; <code>write(data)</code> takes every byte or raises.
+Satisfaction is structural, so <code>os.File</code>, <code>bytes.Reader</code>,
+<code>bytes.Sink</code>, and <code>bufio.Reader</code> all answer here without naming the
+interfaces.</p>
+<pre><code class="language-emo">interface Reader {
+  def read(n Int64) String
+}
+
+interface Writer {
+  def write(data String) Int64
+}
+</code></pre>
+<p>Targets: both hosted targets. Reference: <a href="/stdlib/io/"><code>docs/stdlib/io.md</code></a> ·
+Demo: <code>examples/bufio_demo</code>.</p>
+<h2 id="the-bytes-package">The <code>bytes</code> package</h2>
+<p>In-memory streams: a <code>Reader</code> over a string's bytes and a <code>Sink</code> that
+accumulates what is written to it. The pair makes buffered logic
+usable with nothing behind it, and turns a <code>bufio.Writer</code> into a
+string builder.</p>
+<pre><code class="language-emo">def reader(data String) Reader
+def sink() Sink
+</code></pre>
+<p><code>Sink.to_string</code> hands the accumulation back without draining it —
+repeatable, and a later write extends the same accumulation.</p>
+<p>Targets: both hosted targets. Reference: <a href="/stdlib/bytes/"><code>docs/stdlib/bytes.md</code></a>
+· Demo: <code>examples/bufio_demo</code>.</p>
+<h2 id="the-bufio-package">The <code>bufio</code> package</h2>
+<p>Buffered IO: a fixed-size memory buffer in front of any byte stream,
+so readers issue few large reads, writers coalesce small writes, and
+both sides gain whole-line and up-to-a-delimiter reads. The shape
+follows Go's <code>bufio</code>: a <code>Reader</code> and a <code>Writer</code> over the <code>io</code> shapes,
+buffers the caller sizes explicitly.</p>
+<pre><code class="language-emo">def default_size() Int64          // 4096
+def reader(src io.Reader) Reader
+def reader_size(src io.Reader, size Int64) Reader
+def writer(sink io.Writer) Writer
+def writer_size(sink io.Writer, size Int64) Writer
+</code></pre>
+<p>None of these open anything: <code>bufio</code> wraps streams, it never makes
+one. A descriptor stream is <code>os.File</code> (<code>os.open_read</code>, <code>os.stdin</code>,
+either end of <code>os.pipe</code>), an in-memory stream is <code>bytes.Reader</code> or
+<code>bytes.Sink</code>, and a caller's own struct needs only a matching <code>read</code>
+or <code>write</code>. <code>bufio</code> neither opens nor closes what it wraps, and the
+buffered <code>Reader</code> is itself an <code>io.Reader</code>, so readers stack. The
+<code>Reader</code>:</p>
+<pre><code class="language-emo">r.read(n)            // up to n bytes; &quot;&quot; at end of stream
+r.read_byte()        // one byte as a one-byte string
+r.read_string(delim) // through the next one-byte delimiter, terminator included
+r.read_line()        // read_string(&quot;\n&quot;) by another name
+r.peek(n)            // n bytes without consuming; wider than the buffer raises
+r.discard(n)         // skips up to n bytes, answers how many
+r.unread_byte()      // pushes the last byte back, once
+r.buffered()         // bytes ready in the buffer
+r.reset(src)         // empty the buffer, continue on src
+</code></pre>
+<p>The <code>Writer</code>:</p>
+<pre><code class="language-emo">w.write(data)   // buffers, flushing as it fills; passes large writes through
+w.write_byte(b) // one byte, as a one-byte string
+w.flush()       // hand every buffered byte to the sink
+w.buffered()    // bytes waiting for the next flush
+w.available()   // room left before an automatic flush
+w.reset(sink)   // flush, then start over on sink
+</code></pre>
+<p>End of stream is a value — the empty string — never an exception;
+<code>read_line</code> keeps the terminator so an empty line stays
+distinguishable from the end of the stream. A <code>Writer</code> must be
+<code>flush</code>-ed before the stream ends: the tail in the buffer belongs to
+the caller.</p>
+<p>Targets: <code>["c", "wasm"]</code>. Reference:
+<a href="/stdlib/bufio/"><code>docs/stdlib/bufio.md</code></a> · Demo:
+<code>examples/bufio_demo</code>.</p>
+<h2 id="the-net-package">The <code>net</code> package</h2>
+<p>Sockets: TCP, UDP, Unix-domain sockets, DNS, and TLS — a thin,
+readable layer of Emo source over the runtime's network implementation.
+Direct style: a blocking call reads like any other function call, and
+the scheduler parks the process while the socket is busy. Every
+failure — refused connection, unresolvable name, exceeded deadline —
+comes back as <code>(R.error, reason)</code>, the reason naming the peer, the
+operation, and what went wrong.</p>
+<pre><code class="language-emo">def resolve(host String) (R, Array[String])
+def env(name String) (R, String)
+def connect(host String, port Int64, timeout Float64) (R, TcpConn)
+def listen(host String, port Int64) (R, TcpListener)
+def connect_unix(path String, timeout Float64) (R, TcpConn)
+def listen_unix(path String) (R, TcpListener)
+def tls_connect(host String, port Int64, timeout Float64) (R, TcpConn)
+def tls_connect_insecure(host String, port Int64, timeout Float64) (R, TcpConn)
+def tls_wrap(conn TcpConn, server_name String, options TlsClientOptions) (R, TcpConn)
+def listen_tls(host String, port Int64, cert_path String, key_path String) (R, TcpListener)
+def udp_bind(host String, port Int64) (R, UdpSocket)
+</code></pre>
+<p>Timeouts are seconds; <code>0.0</code> waits indefinitely. A connect races its
+candidate addresses (happy eyeballs) and its timeout bounds the TLS
+handshake too. <code>tls_connect</code> verifies
+the peer certificate against the system trust store;
+<code>tls_connect_insecure</code> is the explicit, visibly dangerous opt-out.
+<code>tls_wrap</code> upgrades an already-connected plain socket to TLS in place
+(the proxy <code>CONNECT</code> tunnel's half), and <code>env</code> reads the process
+environment — the door <code>http</code> reads its proxy settings through.</p>
+<pre><code class="language-emo">conn.read_line()          // (R, String) — one line, without the terminator
+conn.read_exactly(n)      // (R, String) — exactly n bytes
+conn.read_all()           // (R, String) — everything until the peer closes
+conn.write(data)          // (R, TcpConn) — chain through the (R.ok, conn)
+conn.close()              // (R, TcpConn)
+conn.set_timeout(seconds) // TcpConn
+
+listener.accept()         // (R, TcpConn) — parks until a connection arrives
+listener.port()           // Int64 — the bound port
+listener.close()          // (R, TcpListener)
+listener.set_timeout(seconds)
+
+socket.send_to(host, port, data) // (R, UdpSocket)
+socket.recv_from()               // (R, (String, String, Int64)) — data, host, port
+socket.port()                    // Int64
+socket.close()                   // (R, UdpSocket)
+socket.set_timeout(seconds)
+</code></pre>
+<p>EOF is never a silent partial result: <code>read_exactly</code> fails with its
+reason when the peer closes early, a close mid-line is the error
+tuple, and <code>read_all</code> is the one read that treats EOF as normal. The
+bytes of a read that fails this way go with the error — what had arrived
+of the half line, or of the short count, is not left for the next read.
+A Unix-domain listener has no port — <code>port()</code> on one is an error.</p>
+<p>Targets: <code>["c"]</code>. On <code>c</code> the package is TCP, TLS,
+and Unix-domain sockets; UDP and <code>net.resolve</code> are refused at runtime
+there. Reference:
+<a href="/stdlib/net/"><code>docs/stdlib/net.md</code></a> · Demo: <code>examples/tcp_echo</code>.</p>
+<h2 id="the-http-package">The <code>http</code> package</h2>
+<p>An HTTP client in pure Emo on top of <code>net</code>. Direct style throughout;
+one connection per request, closed after the exchange; redirects are
+never followed — a 3xx is a response like any other. Serving HTTP is
+the <code>httpd</code> package's half of the wire.</p>
+<pre><code class="language-emo">def get(url String, params Map[String, String]) (R, HttpResponse)
+def post(url String, body String) (R, HttpResponse)
+def put(url String, body String) (R, HttpResponse)
+def delete(url String) (R, HttpResponse)
+def request(method String, url String, headers Array[(String, String)], body String, timeout Float64) (R, HttpResponse)
+def request_with(method String, url String, headers Array[(String, String)], body String, timeout Float64, tls_options net.TlsClientOptions) (R, HttpResponse)
+def with_proxy(proxy String) Client
+def with_timeout(seconds Float64) Client
+def with_header(key String, val String) Client
+</code></pre>
+<p><code>timeout</code> is one budget for the whole request. Requests go direct; the
+one proxy door is <code>http.with_proxy(proxy)</code>, the <code>Client</code> bound to it.
+Chunked responses are decoded, and a close-delimited body reads to the
+close.</p>
+<p><code>get(url, params)</code> appends <code>params</code> to the URL as a form-encoded query
+string in map insertion order (<code>{}</code> leaves the URL unchanged).
+<code>http.with_proxy(proxy)</code> states the proxy once and answers a <code>Client</code>
+bound to it, whose <code>get</code>, <code>post</code>, <code>put</code>, <code>delete</code>, <code>request</code>, and
+<code>request_with</code> are the package's calls, each through its proxy —
+<code>http.with_proxy("http://localhost:7892").get(url, {})</code> chains
+straight through. The empty proxy is the error tuple there, never
+a direct connection. <code>http.with_timeout(seconds)</code> answers a <code>Client</code>
+that is the verb helpers on one budget: its <code>get</code>, <code>post</code>, <code>put</code>, and
+<code>delete</code> give up after that many seconds, each on <code>request</code>'s route —
+<code>http.with_timeout(1.0).get(url, p)</code> is <code>http.get(url, p)</code> that gives up
+after one second. <code>with_timeout</code> on either client answers a new one that
+keeps its route, so
+<code>http.with_proxy("http://localhost:7892").with_timeout(1.0).get(url, {})</code>
+states both; <code>request</code> and <code>request_with</code> still name their timeout per
+call. <code>with_header(key, val)</code> likewise answers a new client carrying a
+header on every request, and chained calls attach multiple headers.</p>
+<p>The URL must carry an explicit <code>http://</code> or <code>https://</code> scheme;
+<code>https</code> rides <code>net.tls_connect</code> — verification on. <code>request_with</code>
+passes a per-connection TLS policy (<code>net.tls_client_options()</code>) to
+<code>net.tls_connect_with</code>: a private trust store, a client certificate,
+or a verification-name override. The response:</p>
+<pre><code class="language-emo">struct HttpResponse {
+  // fields: status Int64, headers Array[(String, String)], body String
+  def header(name String) String   // case-insensitive; &quot;&quot; when absent
+}
+</code></pre>
+<p>Targets: <code>["c"]</code> (it builds on <code>net</code>, which its own
+manifest pins). On <code>c</code> it inherits <code>net</code>'s coverage: TCP, TLS, and
+Unix-domain sockets.
+Reference:
+<a href="/stdlib/http/"><code>docs/stdlib/http.md</code></a> · Demos:
+<code>examples/http_roundtrip</code>, <code>examples/https_roundtrip</code>.</p>
+<h2 id="the-httpd-package">The <code>httpd</code> package</h2>
+<p>An HTTP server in pure Emo on top of <code>net</code>: one process per connection,
+a request arriving as a value and the handler answering with one —
+keep-alive, chunked request bodies, <code>100-continue</code>, per-request
+timeouts and size limits, and graceful shutdown all in the package, not
+every program's accept loop. The client half is the <code>http</code> package.</p>
+<pre><code class="language-emo">const server = httpd.serve(listener) -&gt; (req httpd.Request) {
+  return httpd.response(200, [], &quot;hello from emo\n&quot;)
+}
+
+server.stop()   // close the listener; live connections finish
+server.wait()   // join the drain
+</code></pre>
+<p><code>serve</code> (or <code>serve_with</code> with <code>server_options()</code> — read/idle timeouts,
+header and body budgets over 431/413, an injected <code>Date</code> clock) answers
+a <code>Server</code> handle at once; <code>wait()</code> blocks until the drain completes.
+The handler receives one whole <code>Request</code> — <code>method</code>, <code>path</code>, <code>query</code>,
+canonicalized <code>headers</code> (lookups case-insensitive), <code>body</code> by
+<code>Content-Length</code> or chunked with <code>100-continue</code>, <code>params</code> — and answers
+a <code>Response</code> value; the wire always carries <code>Content-Length</code> (derived,
+or the handler's own), HEAD/204/304 lose their bodies, and keep-alive
+holds until the peer says close.</p>
+<p>Routing lives in <code>httpd.router()</code>, one registration at a time:</p>
+<pre><code class="language-emo">var r = httpd.router()
+r = r.get(&quot;/hello/{name}&quot;, greet)      // req.params[&quot;name&quot;], decoded
+r = r.get(&quot;/files/{path...}&quot;, files)   // the rest of the path, one capture
+r = r.handle(&quot;/static/&quot;, serve_static) // every method, the subtree below
+const server = httpd.serve_routes(listener, r)
+</code></pre>
+<p>The most specific pattern wins (literal &gt; wildcard &gt; rest, longer past
+a shared prefix); a shape matched with another method answers 405 with
+<code>Allow</code>; <code>//</code>, <code>.</code>, and <code>..</code> answer 301 to the cleaned path. Patterns
+parse at registration — malformed or conflicting ones raise. The peer's
+malformed bytes are values (400/431/413 plain text, connection closed);
+the package stays clock-free — a <code>Date</code> header needs a caller-chosen
+zone, so responses carry none unless one is injected through
+<code>with_date</code> (the <code>time</code> package's UTC clock answers the instrument).</p>
+<p>Targets: <code>["c"]</code>. Reference:
+<a href="/stdlib/httpd/"><code>docs/stdlib/httpd.md</code></a> · Guide:
+<a href="https://github.com/emo-lang/emo/blob/develop/docs/httpd-guide.md"><code>docs/httpd-guide.md</code></a> · Demos:
+<code>examples/httpd_routes</code>, <code>examples/httpd_serve</code>, <code>examples/httpd_wire</code>,
+<code>examples/httpd_parse</code>, <code>examples/https_roundtrip</code>.</p>
+<h2 id="the-valkey-package">The <code>valkey</code> package</h2>
+<p>A Valkey client in pure Emo on top of <code>net</code>, speaking RESP2. Direct
+style; one connection, one command, one reply — no pipelining, no
+pooling, no reconnection to hide a dropped socket. Server error replies
+are values: <code>(R.error, "valkey: " + the server's text)</code>. A missing key
+is the null reply read through <code>is_null?()</code>, not an error.</p>
+<pre><code class="language-emo">valkey.connect(host, port, timeout)   // (R, Valkey) — and connect_unix,
+                                      // connect_tls, connect_tls_insecure
+
+v.get(key)                  // (R, Reply) — bulk, or the null reply
+v.set(key, value)           // (R, String) — &quot;OK&quot;
+v.incr(key)                 // (R, Int64)
+v.hgetall(key)              // (R, Array[(String, String)])
+v.lrange(key, start, stop)  // (R, Array[String])
+v.smembers(key)             // (R, Array[String])
+v.command(args)             // (R, Reply) — any command, its raw reply
+</code></pre>
+<p>Around forty-five typed doors cover the string, key, hash, list, and
+set families plus <code>ping</code>/<code>echo</code>/<code>auth</code>/<code>select</code>; each decodes the shape
+its command's contract names, and a server answering a different shape
+is the error value. Replies are a <code>Reply</code> tree — one struct per RESP2
+kind (<code>rnull</code>, <code>rstring</code>, <code>rint</code>, <code>rarray</code>; the simple and bulk strings
+one kind), the <code>as_*</code> accessors the caller's assertions, json's rule.
+The timeout bounds each exchange; <code>0.0</code> waits indefinitely.</p>
+<p>Targets: <code>["c"]</code> (it builds on <code>net</code>, which its
+own manifest pins). Reference:
+<a href="/stdlib/valkey/"><code>docs/stdlib/valkey.md</code></a> · Demo:
+<code>examples/valkey_demo</code>.</p>
+<h2 id="the-websocket-package">The <code>websocket</code> package</h2>
+<p>The two WebSocket halves (RFC 6455) in pure Emo on <code>net</code>: <code>connect</code>
+dials and verifies the handshake's accept, <code>accept</code> takes a
+connection a client upgraded, and both meet on one <code>Websocket</code> whose
+unit is one text message. Frames stay under this roof — masking by
+role, pings answered with their own payload, a close answered, and a
+fragmented message joined before <code>recv_message</code> answers it.</p>
+<pre><code class="language-emo">websocket.connect(host, port, path, timeout)  // (R, Websocket)
+websocket.connect_url(url, timeout)           // (R, Websocket) — ws:// and wss:// URLs
+websocket.with_proxy(host, port).connect_url(url, timeout)  // (R, Websocket) — via HTTP CONNECT
+websocket.accept(conn)                        // (R, Websocket)
+ws.send_text(data)    // (R, Websocket)
+ws.recv_message()     // (R, String) — fragments joined, control frames handled
+ws.close()            // (R, Websocket) — one close frame, then the socket
+</code></pre>
+<p>Targets: <code>["c"]</code>. Reference:
+<a href="/stdlib/websocket/"><code>docs/stdlib/websocket.md</code></a> · Demo:
+<code>examples/websocket_demo</code>.</p>
+<h2 id="the-playwright-package">The <code>playwright</code> package</h2>
+<p>A Playwright client in pure Emo: the driver's channel protocol spoken
+to the official <code>playwright run-server</code> through the <code>websocket</code>
+package. The run-server pre-launches the browser for the connection —
+the client never launches — and the page's doors drive it. A refused
+call is <code>(R.error, "playwright: " + the driver's text)</code>; the wire
+never raises on driver data.</p>
+<pre><code class="language-emo">playwright.connect(host, port, timeout)  // (R, Playwright) — chromium
+pw.browser()                             // Browser — the pre-launched one
+browser.new_page()                       // (R, Page)
+page.goto(url)                           // (R, PageResponse) — status and url
+page.click(sel)                          // (R, Page) — fill, press likewise
+page.text_content(sel)                   // (R, Text) — is_null?(), then as_string()
+page.screenshot()                        // (R, Bytes) — a PNG
+pw.close()                               // (R, Playwright)
+</code></pre>
+<p>Targets: <code>["c"]</code>. Reference:
+<a href="/stdlib/playwright/"><code>docs/stdlib/playwright.md</code></a> · Guide:
+<a href="https://github.com/emo-lang/emo/blob/develop/docs/playwright-guide.md"><code>docs/playwright-guide.md</code></a> · Demo:
+<code>examples/playwright_demo</code>.</p>
+<h2 id="the-json-package">The <code>json</code> package</h2>
+<p>The JSON reader and writer: strict, byte-level RFC 8259 decode into a
+<code>Json</code> value tree, and encode back — compact or pretty. A <code>Json</code> is
+an interface over one struct per JSON kind (<code>JsonNull</code>, <code>JsonBool</code>,
+<code>JsonInt</code>, <code>JsonFloat</code>, <code>JsonString</code>, <code>JsonArray</code>, <code>JsonObject</code>),
+discriminated by the <code>JsonKind</code> enum.</p>
+<pre><code class="language-emo">def decode(text String) Json
+def encode(v Any) String           // Json values and plain Map/Array/List/scalars alike
+def encode_pretty(v Any) String   // two-space indentation
+</code></pre>
+<p><code>encode</code> and <code>encode_pretty</code> also take a plain <code>Map</code> (typed or open
+<code>Map[Unknown, Unknown]</code>), <code>Array</code>, <code>List</code>, or scalar directly — map
+keys must be <code>String</code>s, and unsupported values raise.</p>
+<p>The scalar accessors live on the interface — the wrong kind raises;
+arrays and objects are read through <code>is()</code> into the concrete struct:</p>
+<pre><code class="language-emo">def as_bool() Bool
+def as_int64() Int64
+def as_float64() Float64
+def as_string() String
+def kind() JsonKind
+def is_null?() Bool
+</code></pre>
+<p><code>JsonArray</code> answers <code>items()</code> (<code>Array[Json]</code>); <code>JsonObject</code> answers
+<code>entries()</code> (<code>Array[(String, Json)]</code>) and <code>get(key)</code> — duplicate keys
+last-win, a missing key raises. <code>doc["key"]</code> on an object and <code>doc[i]</code>
+on an array also read directly by indexing (<code>at(key Any) Json</code>),
+and <code>has(key)</code> tests key presence without raising (false on a
+missing key or non-object). Values are built with the factories,
+keys and items as explicit arrays:</p>
+<pre><code class="language-emo">def null() Json
+def bool(b Bool) Json
+def int64(n Int64) Json
+def float64(x Float64) Json
+def string(s String) Json
+def array(items Array[Json]) Json
+def object(entries Array[(String, Json)]) Json
+</code></pre>
+<p><code>decode</code> answers <code>(R.ok, doc)</code> or <code>(R.error, reason)</code> — the reason
+carrying the byte offset on every malformation, nesting deeper than
+512 included. Floats encode in the shortest round-trip form and stay
+visibly floats (<code>1.0</code>, never <code>1</code>), so encode → decode → encode is the
+identity, value and kind.</p>
+<p>Targets: both hosted targets — byte-identical answers on every one. Reference:
+<a href="/stdlib/json/"><code>docs/stdlib/json.md</code></a> · Demos: <code>examples/json_demo</code>,
+<code>examples/json_edge</code>.</p>
+<h2 id="the-yaml-package">The <code>yaml</code> package</h2>
+<p>The YAML reader and writer: YAML 1.2's core schema decoded into a
+<code>Yaml</code> value tree that mirrors the json package's design, and encoded
+back in block style. The packages are independent — requiring yaml
+does not require json.</p>
+<pre><code class="language-emo">def decode(text String) (R, Yaml)
+def encode(v Yaml) String
+</code></pre>
+<p><code>Yaml</code> is an interface over <code>YamlNull</code>, <code>YamlBool</code>, <code>YamlInt</code>,
+<code>YamlFloat</code>, <code>YamlString</code>, <code>YamlArray</code>, <code>YamlObject</code>, discriminated
+by <code>YamlKind</code>, with the same accessors and the same factories as
+json (<code>yaml.null()</code>, <code>yaml.bool(b)</code>, <code>yaml.int64(n)</code>,
+<code>yaml.float64(x)</code>, <code>yaml.string(s)</code>, <code>yaml.array(items)</code>,
+<code>yaml.object(entries)</code>); mapping keys are strings.</p>
+<p>Decode covers block mappings and sequences (including the compact
+<code>- key: value</code> form), flow collections, quoted scalars with the YAML
+escape set, comments, <code>|</code>/<code>&gt;</code> block scalars with chomping, and plain
+scalars resolved per the core schema (<code>null</code>/<code>~</code>, booleans, decimal
+and <code>0x</code>/<code>0o</code> integers, floats including <code>.inf</code>/<code>.nan</code>). Anchors and
+aliases, tags, multi-document input, and tabs in indentation come
+back as <code>(R.error, reason)</code> with the byte offset.</p>
+<p>Targets: both hosted targets. Reference: <a href="/stdlib/yaml/"><code>docs/stdlib/yaml.md</code></a>
+· Demos: <code>examples/yaml_demo</code>, <code>examples/yaml_edge</code>.</p>
+<h2 id="the-toml-package">The <code>toml</code> package</h2>
+<p>The TOML reader and writer: TOML 1.1.0 decoded into a <code>Toml</code> value
+tree that mirrors the json and yaml packages' design, and encoded
+back in document form. The packages are independent — requiring toml
+does not require json.</p>
+<pre><code class="language-emo">def decode(text String) (R, Toml)
+def encode(v Toml) String
+</code></pre>
+<p><code>Toml</code> is an interface over <code>TomlBool</code>, <code>TomlInt</code>, <code>TomlFloat</code>,
+<code>TomlString</code>, <code>TomlDateTime</code>, <code>TomlArray</code>, <code>TomlTable</code> — TOML has no
+null — discriminated by <code>TomlKind</code>, with the same accessors and
+factories as json (<code>toml.bool(b)</code>, <code>toml.int64(n)</code>, <code>toml.float64(x)</code>,
+<code>toml.string(s)</code>, <code>toml.array(items)</code>, <code>toml.table(entries)</code>). The
+date-time forms share one <code>TomlDateTime</code> struct: the parsed fields,
+<code>datetime_kind()</code> naming which of the four forms it is, and
+<code>to_text()</code> rendering the canonical text back.</p>
+<p>Decode covers the full 1.1 surface: bare, quoted, and dotted keys;
+all four string forms with the <code>\e</code> and <code>\xHH</code> escapes; decimal,
+hex, octal, and binary integers with underscores; floats (lowercase
+<code>e</code>, digits both sides of the point); all four date-time forms with
+seconds omittable and lowercase <code>t</code>/<code>z</code>; arrays and multi-line inline
+tables with comments and trailing commas; and the strict redefinition
+rules — a dotted key's table never reopens under a header, an inline
+table never grows, <code>[[x]]</code> appends only to arrays. The <code>inf</code>/<code>nan</code>
+float spellings and integers outside Int64 come back as
+<code>(R.error, reason)</code> with the byte offset, like every malformed input.</p>
+<p>Targets: both hosted targets. Reference: <a href="/stdlib/toml/"><code>docs/stdlib/toml.md</code></a>
+· Demos: <code>examples/toml_demo</code>, <code>examples/toml_edge</code>.</p>
+<h2 id="the-xml-package">The <code>xml</code> package</h2>
+<p>The XML reader and writer: well-formed XML decoded into a <code>Xml</code>
+value tree and encoded back. XML is all text — nothing is coerced to
+numbers or booleans, and all text children are kept, so
+<code>encode(decode(x))</code> reproduces the tree.</p>
+<pre><code class="language-emo">def decode(text String) (R, Xml)
+def encode(v Xml) String
+</code></pre>
+<p><code>Xml</code> is an interface over <code>XmlElement</code> and <code>XmlText</code>, discriminated
+by <code>XmlKind</code>:</p>
+<pre><code class="language-emo">def kind() XmlKind
+def is_text?() Bool
+def as_text() String      // text nodes; an element refuses
+</code></pre>
+<p>The containers live on <code>XmlElement</code>, read through <code>is()</code>:
+<code>name()</code>, <code>attrs()</code>, <code>attr(name)</code> (raises on a missing attribute),
+<code>children()</code> (all child nodes in document order), <code>get(name)</code> (the
+first child element named so; raises when missing), and <code>text()</code>
+(all text in the subtree). Values are built with the factories:</p>
+<pre><code class="language-emo">def element(name String, attrs Array[(String, String)], children Array[Xml]) Xml
+def text(s String) Xml
+</code></pre>
+<p>Decode checks well-formedness strictly — elements nest and close in
+order, attributes are unique with quoted values, exactly one root —
+and skips the declaration, comments, processing instructions, and a
+DOCTYPE without an internal subset; CDATA decodes as raw text; the
+five predefined entities plus <code>&amp;#ddd;</code> / <code>&amp;#xhh;</code> references decode
+everywhere. Every failure comes back as <code>(R.error, reason)</code> with the
+byte offset.</p>
+<p>Targets: both hosted targets. Reference: <a href="/stdlib/xml/"><code>docs/stdlib/xml.md</code></a>
+· Demos: <code>examples/xml_demo</code>, <code>examples/xml_edge</code>.</p>
+<h2 id="the-dom-package">The <code>dom</code> package</h2>
+<p>The read-only DOM: HTML parsed into a <code>Node</code> tree, queried with CSS
+selectors — goquery's shape, pure Emo over the shared runtimes.
+<code>parse</code> is the xml.decode direction: malformed input answers
+<code>(R.error, reason)</code> with the byte position, never a repaired tree.
+<code>parse_relaxed</code> recovers the way a browser does — unclosed elements
+close where their context does, stray close tags drop — answering
+only the depth guard as an error. Neither door synthesizes
+<code>html</code>/<code>head</code>/<code>body</code> — the tree mirrors the source, so fragments
+parse into what they name.</p>
+<pre><code class="language-emo">dom.parse(text)               // (R, Document) — strict
+dom.parse_relaxed(text)       // (R, Document) — recovers instead
+dom.encode(n Node) String     // canonical HTML back out
+
+doc.find(sel)                 // (R, Selection) — every matching element
+sel.find(sel)                 // (R, Selection) — descendants
+sel.eq(i) / first() / last() / slice(start, end)
+sel.attr(name)                // (R, String) — attr_or for the default
+sel.text() / html() / outer_html()
+sel.children() / parent() / parents() / closest(sel)
+sel.next_all() / prev_all() / siblings()
+sel.filter(sel) / not(sel) / has(sel) / is?(sel)
+sel.each(f Block)             // the trailing block walks the selection
+</code></pre>
+<p>Selectors carry types, <code>*</code>, structs, ids, attribute tests (<code>[href]</code>,
+<code>=</code>, <code>^=</code>, <code>$=</code>, <code>*=</code>, <code>~=</code>, <code>|=</code>), the four combinators, comma
+groups, the structural pseudo-classes (<code>:first-child</code>,
+<code>:nth-child(an+b)</code>, <code>:not(...)</code>, <code>:empty</code>, <code>:root</code>, ...), and
+goquery's <code>:contains</code>. Pseudo-elements and unknown pseudo-classes
+answer as selector errors — <code>find</code> never silently matches nothing.
+<code>script</code>/<code>style</code> hold raw text, <code>title</code>/<code>textarea</code> character
+references only; tag and attribute names fold to lowercase.</p>
+<p>Targets: both hosted targets. Reference: <a href="/stdlib/dom/"><code>docs/stdlib/dom.md</code></a>
+· Demos: <code>examples/dom_demo</code>, <code>examples/dom_edge</code>,
+<code>examples/dom_relaxed</code>.</p>
+<h2 id="the-template-package">The <code>template</code> package</h2>
+<p>A text template engine in pure Emo: text with holes rendered from a
+<code>Map</code> context — Go <code>text/template</code>'s mechanism, Emo's own surface.
+Strict at every step: parsing refuses malformed actions with the byte
+position (the <code>dom.parse</code> direction), rendering refuses what has no
+text — a missing key, a wrong kind, an out-of-bounds index, a null
+hole, a container hole — never silent empty output. The context is a
+map of plain values — <code>{ "user": { "name": "ada" } }</code> renders as
+written — a <code>List</code> rides through its <code>to_array</code> copy, and a <code>json.Json</code>
+value sits in it unchanged, so <code>json.decode</code> output rides along
+(<code>render_json</code> takes the decoded tree as the whole context). Numbers
+render through the <code>float</code> package's exact-decimal text, byte-identical
+by construction.</p>
+<pre><code class="language-emo">template.render(text, ctx)          // (R, String) — one-shot; ctx is a Map
+template.render_json(text, ctx)     // (R, String) — a decoded json tree
+template.new()                      // an empty Set
+set.with(name, text)                // (R, Set) — parse a named template
+set.render(name, ctx)               // (R, String) — render one member
+set.render_json(name, ctx)          // (R, String) — render from a json tree
+</code></pre>
+<p>Actions: <code>{{ user.name }}</code> holes with bare dotted paths
+(<code>users[0].name</code>, <code>m["a b"]</code>), filter pipelines (<code>{{ name | upper }}</code> —
+upper/lower/trim/length/join/default/escape_html, fixed and
+ASCII-safe), <code>{{ if }}</code>/<code>{{ else if }}</code>/<code>{{ else }}</code>/<code>{{ end }}</code> with
+"not the zero value" truthiness, <code>{{ for x in e }}</code> over arrays and
+objects with <code>{{ else }}</code>, <code>{{ template "name" e? }}</code> includes
+(bindings never cross the edge; the depth cap names the chain), and
+<code>{{-</code> / <code>-}}</code> trim markers with <code>{{! ... }}</code> comments. There is no
+arithmetic and no comparison — the template renders, the program
+computes.</p>
+<p>Targets: both hosted targets. Reference:
+<a href="/stdlib/template/"><code>docs/stdlib/template.md</code></a> · Demos:
+<code>examples/template_demo</code>, <code>examples/template_edge</code>.</p>
+<h2 id="the-config-package">The <code>config</code> package</h2>
+<p>The configuration profile in pure Emo: a config source is one
+Emo-shaped expression — literals, arrays, maps, constructor calls with
+named arguments, string interpolation, operators, and method calls —
+evaluated hermetically under a step budget into a <code>Value</code> tree. The
+host supplies the schema as ordinary Emo code: a <code>Ctor</code> struct per
+callable name and the constants and symbols of an <code>Env</code>; the <code>Args</code>
+helpers turn bad config data into <code>(R.error, reason)</code> with the line and
+column. Pure Emo over the shared runtimes, so every hosted target
+carries the same evaluator and answers byte-for-byte identically — the
+capability ordinary programs use at run time, beside the compiler's
+toolchain-internal restricted runner for manifests and macros.</p>
+<pre><code class="language-emo">config.env()                                  // an empty Env
+env.with_ctor(name, ctor)                     // (R, Value) — bind a callable schema name
+env.with_symbol(name)                         // bind a bare identifier
+config.eval_source(source, env, budget)       // (R, Value) — parse + evaluate
+config.default_budget                         // 100000 steps
+</code></pre>
+<p>Values are <code>Bool</code>, <code>Int64</code>, <code>Float64</code>, <code>String</code>, <code>Symbol</code>, <code>Array</code>,
+<code>Map</code>, and host values (ordinary structs implementing <code>config.Value</code>).
+There are no loops, functions, imports, or effects in the profile; the
+step budget bounds all work and every error names the source position.
+The full grammar, <code>Args</code> surface, and schema example are in
+<a href="/stdlib/config/"><code>docs/stdlib/config.md</code></a>; the architecture is in
+<a href="/intro/configuration/"><code>docs/intro/configuration.md</code></a>.</p>
+<p>Targets: both hosted targets. Reference:
+<a href="/stdlib/config/"><code>docs/stdlib/config.md</code></a> · Demo:
+<code>examples/config_demo</code>.</p>
+<h2 id="the-base64-package">The <code>base64</code> package</h2>
+<p>The RFC 4648 base64 codec: bytes in, padded base64 text out, and
+back — pure Emo over the shared runtimes, so every target answers
+with the same bytes.</p>
+<pre><code class="language-emo">def encode(data String) String
+def decode(text String) (R, String)
+</code></pre>
+<p><code>encode</code> always emits the standard alphabet with <code>=</code> padding.
+<code>decode</code> accepts exactly what the encoder produces: the standard
+alphabet only, padding only in the final quantum, and the padding
+bits the RFC requires to be zero really must be zero — <code>QR==</code> is a
+mistake, not a synonym of <code>QQ==</code>. No whitespace tolerance and no
+line-wrap acceptance; every rejection comes back as
+<code>(R.error, reason)</code> with the offending byte offset.</p>
+<p>Targets: both hosted targets. Reference:
+<a href="/stdlib/base64/"><code>docs/stdlib/base64.md</code></a> · Demo:
+<code>examples/base64_demo</code>.</p>
+<h2 id="the-hex-package">The <code>hex</code> package</h2>
+<p>The hex codec: bytes in, two lowercase characters per byte out, and
+back — the encoding rides the language's own <code>Bytes.to_hex()</code>, the
+decoding is pure Emo, and every target answers with the same bytes.</p>
+<pre><code class="language-emo">def encode(data Bytes) String
+def decode(text String) (R, Bytes)
+</code></pre>
+<p><code>encode</code> is the language's own rendering under the package's name —
+one call to the <code>Bytes.to_hex()</code> builtin — and <code>decode</code> is the half
+the language does not carry. It is the strict inverse: an even number
+of characters, both cases of every digit accepted, and anything else
+is <code>(R.error, reason)</code> with the first offending byte offset — no
+whitespace, no <code>0x</code> prefix, no separators.</p>
+<p>Targets: <code>c</code>, <code>wasm</code>, and <code>riscv64</code>. Reference:
+<a href="/stdlib/hex/"><code>docs/stdlib/hex.md</code></a> · Demo:
+<code>examples/hex_demo</code>.</p>
+<h2 id="the-crypto-package">The <code>crypto</code> package</h2>
+<p>The primitives layer: hashes, MACs, key derivation, AEAD ciphers, a
+signature scheme, and a key agreement — pure Emo over <code>Int64</code> and
+<code>Bytes</code>, so every target answers the same bytes, and every golden is
+a diff against the RFC and NIST vectors and — wherever Go's standard
+library carries the primitive — against Go's own answers.
+A root module and eight submodules, called by their qualified names:</p>
+<pre><code class="language-emo">def constant_time_compare(a Bytes, b Bytes) Bool
+
+// crypto.sha2:   sha256, sha224, sha512, sha384, sha512_224, sha512_256,
+//                and the streaming Digest and Wide structs
+// crypto.sha3:   sha3_224, sha3_256, sha3_384, sha3_512, shake128, shake256
+// crypto.hash:   interface Hash; hmac_&lt;alg&gt;(key, data)
+// crypto.kdf:    hkdf_&lt;alg&gt;(ikm, salt, info, length), hkdf_&lt;alg&gt;_expand,
+//                pbkdf2_&lt;alg&gt;(password, salt, iterations, length)
+// crypto.cipher: chacha20, poly1305, chacha20_poly1305_seal/open,
+//                aes_encrypt_block/decrypt_block, aes_ctr,
+//                aes_cbc_encrypt/decrypt, aes_gcm_seal/open
+// crypto.sign:   ed25519_public(seed), ed25519_sign(seed, message),
+//                ed25519_verify(public, message, signature)
+// crypto.ecdh:   x25519(scalar, point), x25519_public(scalar)
+// crypto.legacy: sha1, md5
+</code></pre>
+<p>Bytes in, Bytes out; the one text form a digest takes — the lowercase
+hex rendering — is the <a href="#the-hex-package"><code>hex</code></a> package's
+<code>hex.encode</code> and <code>hex.decode</code>. The error
+split is the library's: a wrong length or count raises, and a data
+reason is a value — a tag that does not verify is
+<code>(R.error, "crypto: authentication failed")</code> whatever the forgery, a
+bad signature is <code>false</code>, an all-zero shared secret is
+<code>(R.error, "crypto: x25519 low-order point")</code>. Constant time is a
+source-level discipline — no secret-dependent branch or index, AES's
+S-box lookup the documented exception — and the reference states per
+target what that discipline becomes, which is a guarantee on none of
+them. SHA-1 and MD5 sit behind <code>crypto.legacy</code>, broken for every
+security purpose and present for existing data.</p>
+<p>Targets: both hosted targets. Reference:
+<a href="/stdlib/crypto/"><code>docs/stdlib/crypto.md</code></a> · Demos:
+<code>examples/crypto_hash</code>, <code>examples/crypto_aead</code>,
+<code>examples/crypto_sign</code>, <code>examples/crypto_ecdh</code>, and the c-only
+<code>examples/crypto_hash_million</code>, <code>examples/crypto_kdf</code>,
+<code>examples/crypto_sign_sweep</code>, <code>examples/crypto_ecdh_iterated</code>.</p>
+<h2 id="the-rand-package">The <code>rand</code> package</h2>
+<p>Entropy, a uniform integer under a bound, and a reproducible stream:
+the operating system's random bytes for keys and seeds, Go-shaped
+<code>rand.Intn</code> semantics over the same source, and SP 800-90A's
+HMAC-DRBG (SHA-256) in its one-shot shape for everything that must
+answer the same bytes every time.</p>
+<pre><code class="language-emo">def bytes(n Int64) (R, Bytes)
+def intn(n Int64) (R, Int64)
+def drbg_sha256(seed Bytes, length Int64) Bytes
+</code></pre>
+<p><code>bytes</code> answers <code>(R.ok, bytes)</code> from <code>/dev/urandom</code>, <code>getentropy</code>,
+Node's <code>crypto.randomBytes</code>, or <code>crypto:strong_rand_bytes</code> by target,
+and <code>(R.error, "rand: …")</code> when the source refuses; a negative count
+raises. <code>intn</code> answers a uniformly distributed integer in <code>[0, n)</code>
+from the same source — every value equally likely by rejection
+sampling, <code>n &lt;= 0</code> raising, <code>n = 1</code> answering zero. <code>drbg_sha256</code>
+answers <code>length</code> bytes that depend on the seed alone, the same on
+every target forever — the generator for fixtures and test keys, not a
+source of secrets.</p>
+<p>Targets: <code>c</code>, <code>wasm</code> — on <code>wasm</code> the
+canonical host serves the source through Node's CSPRNG. Reference:
+<a href="/stdlib/rand/"><code>docs/stdlib/rand.md</code></a> · Demo: <code>examples/rand_demo</code>.</p>
+<h2 id="the-uuid-package">The <code>uuid</code> package</h2>
+<p>The RFC 9562 identifier as one immutable 16-byte value: the versions
+as named doors, and the text and byte forms as strict conversions.
+Pure Emo over <code>crypto</code> and <code>rand</code>, so every target answers
+byte-for-byte.</p>
+<pre><code class="language-emo">def nil() Uuid
+def max() Uuid
+def from_bytes(data Bytes) (R, Uuid)
+def parse(text String) (R, Uuid)
+def v4() (R, Uuid)
+def v7(now_ms Int64) (R, Uuid)
+def v3(namespace Uuid, name String) Uuid
+def v5(namespace Uuid, name String) Uuid
+def ns_dns() Uuid
+def ns_url() Uuid
+def ns_oid() Uuid
+def ns_x500() Uuid
+</code></pre>
+<p>The <code>Uuid</code> value answers its canonical form through <code>to_string</code> —
+<code>id.to_string()</code> is the lowercase hex-and-dash form, while a rendered
+value is the structure dump — and answers
+<code>to_bytes</code>, <code>version</code>, <code>variant</code>, <code>is_nil?</code>, <code>is_max?</code>, and the RFC's
+big-endian <code>compare</code>. <code>parse</code> takes exactly the canonical 36-character
+form, hex case-insensitive, and every rejection names the first
+offending byte; a wrong <code>from_bytes</code> length is refused the same way.
+<code>v4</code> draws 122 random bits from the operating system's entropy;
+<code>v7(now_ms)</code> takes the Unix time in milliseconds from the caller's
+own clock (<code>time.now()</code>) over 74 random bits, raising on a
+negative or 48-bit-overflowing timestamp; <code>v3</code> and <code>v5</code> are the
+deterministic name-based doors over <code>crypto.legacy</code>'s digests, the
+four IANA namespace IDs beside them as <code>ns_dns</code>/<code>ns_url</code>/<code>ns_oid</code>/
+<code>ns_x500</code>, any <code>Uuid</code> a custom namespace. v1/v2/v6 and a v8
+constructor are out, named in the reference.</p>
+<p>Targets: both hosted targets. Reference: <a href="/stdlib/uuid/"><code>docs/stdlib/uuid.md</code></a>
+· Demo: <code>examples/uuid_demo</code>.</p>
+<h2 id="the-csv-package">The <code>csv</code> package</h2>
+<p>The CSV reader and writer: RFC 4180 records as arrays of string
+fields, UTF-8 only. Decode is strict about quoting, record endings,
+and UTF-8; encode writes the RFC's canonical form, so
+<code>decode(encode(rows))</code> is <code>rows</code>. Pure Emo, so both hosted targets answer
+byte-for-byte.</p>
+<pre><code class="language-emo">def decode(text String) (R, Array[Array[String]])
+def encode(rows Array[Array[String]]) String
+def decode_delimited(text String, delimiter String) (R, Array[Array[String]])
+def encode_delimited(rows Array[Array[String]], delimiter String) String
+</code></pre>
+<p>A document is records of string fields — no header is imposed; the
+first record is a header only if the caller reads it as one. A record
+ends at CRLF, LF, or a lone CR (a final one opens no empty record); a
+quoted field holds delimiters and line breaks; a leading BOM is
+removed; and every byte must be valid UTF-8. A one-byte delimiter
+(TSV, semicolons) is the <code>_delimited</code> pair. Malformed input is
+<code>(R.error, reason)</code> with the byte offset; a bad delimiter and a
+zero-field record raise.</p>
+<p>Targets: both hosted targets. Reference: <a href="/stdlib/csv/"><code>docs/stdlib/csv.md</code></a> ·
+Demos: <code>examples/csv_demo</code>, <code>examples/csv_edge</code>.</p>
+<h2 id="the-float-package">The <code>float</code> package</h2>
+<p>Exact conversion between binary64 and decimal text: a decimal literal
+becomes the nearest bits, and a <code>Float64</code> becomes the shortest text
+that reads back to it. Both directions are <code>Int64</code> arithmetic in the
+package's <code>internal</code> subtree, so both hosted targets answer byte-for-byte;
+<code>json</code>, <code>sql</code> and <code>yaml</code> all read and write numbers through it.</p>
+<pre><code class="language-emo">def parse_exact(neg Bool, digits Bytes, n Int64, e10 Int64) Int64
+def parse_decimal(src Bytes, ii Int64, il Int64, fl Int64, e10 Int64, neg Bool) (R, Float64)
+def finite_bits(bits Int64) Bool
+def to_text(x Float64) String
+</code></pre>
+<p><code>parse_decimal</code> is the checked constructor the format packages read
+literals through: it turns a literal's digit runs and exponent into the
+nearest binary64 and refuses a magnitude binary64 cannot hold.
+<code>parse_exact</code> is the raw primitive beneath it, rounding once (nearest,
+ties to even — the answer <code>strtod</code> gives) and answering the infinity
+pattern for a value past binary64's range; <code>finite_bits</code> says whether a
+pattern is a value at all. <code>to_text</code> prints the shortest round-tripping
+text and raises on a non-finite value, which has no decimal text.</p>
+<p>Targets: both hosted targets. Reference:
+<a href="/stdlib/float/"><code>docs/stdlib/float.md</code></a>.</p>
+<h2 id="the-math-package">The <code>math</code> package</h2>
+<p>The float functions the rest of the standard library builds on: the
+scalars, the powers of two, the transcendentals, the error function and
+its complement, the gamma pair, the complex arithmetic, the radix-2
+FFT, the BLAS1 kernels, and the dense solver. Pure Emo over the scalar
+operations both hosted targets share, with fixed-order series and their
+coefficients written into the source, so each answers byte-for-byte.</p>
+<pre><code class="language-emo">const e = 2.718281828459045
+const pi = 3.141592653589793
+
+def abs(x Float64) Float64
+def min(a Float64, b Float64) Float64
+def max(a Float64, b Float64) Float64
+def clamp(x Float64, lo Float64, hi Float64) Float64
+def sqrt(x Float64) Float64
+def hypot(a Float64, b Float64) Float64
+def pow2(n Int64) Float64
+def exp(x Float64) Float64
+def exp2(x Float64) Float64
+def log(x Float64) Float64
+def log10(x Float64) Float64
+def log2(x Float64) Float64
+def pow(base Float64, exponent Float64) Float64
+def sin(x Float64) Float64
+def cos(x Float64) Float64
+def tan(x Float64) Float64
+def atan(x Float64) Float64
+def atan2(y Float64, x Float64) Float64
+def asin(x Float64) Float64
+def acos(x Float64) Float64
+def sinh(x Float64) Float64
+def cosh(x Float64) Float64
+def tanh(x Float64) Float64
+def erf(x Float64) Float64
+def erfc(x Float64) Float64
+def tgamma(x Float64) Float64
+def lgamma(x Float64) Float64
+def complex_add(z (Float64, Float64), w (Float64, Float64)) (Float64, Float64)
+def complex_div(z (Float64, Float64), w (Float64, Float64)) (Float64, Float64)
+def complex_abs(z (Float64, Float64)) Float64
+def fft(v Array[Float64]) Array[Float64]
+def ifft(v Array[Float64]) Array[Float64]
+def dot(x Array[Float64], y Array[Float64]) Float64
+def lu(a Array[Float64], n Int64) (Array[Float64], Array[Int64])
+def solve(a Array[Float64], n Int64, b Array[Float64]) Array[Float64]
+</code></pre>
+<p><code>exp</code> range-reduces to <code>2^k * exp(r)</code> with a short Taylor series; <code>log</code>
+uses <code>log(x) = e*ln2 + log(m)</code> with the atanh series; <code>tgamma</code> and
+<code>lgamma</code> run the Lanczos approximation with its fixed coefficient set,
+folding the negative half-line through the reflection formula. A
+complex value is an interleaved <code>(re, im)</code> pair; a matrix is a flat
+row-major array with its dimension spelled out. Out-of-domain
+arguments are contract violations, not values — a non-positive
+<code>log</code>, the trigonometric reduction bound, the gamma poles (the
+non-positive integers), <code>tgamma</code> past <code>x ≈ 171.62</code>, a singular <code>lu</code> —
+they raise, because Emo's floats cannot represent
+NaN or infinity at all, so returning one is not an option. The
+ELEFUNT-derived battery in <code>examples/math_elefunt</code> prints each
+function's maximum and rms loss in bits against a fixed identity
+sample; the golden's <code>expected.txt</code> is the accuracy record. The whole
+package is pure: the host's faster tier lives in the separate
+<code>fastmath</code> package.</p>
+<p>Targets: both hosted targets. Reference: <a href="/stdlib/math/"><code>docs/stdlib/math.md</code></a> ·
+Demos: <code>examples/math_demo</code>, <code>examples/math_special</code>,
+<code>examples/math_elefunt</code>.</p>
+<h2 id="the-fastmath-package">The <code>fastmath</code> package</h2>
+<p>The host's math functions, bound directly to the platform <code>libm</code>: the
+same scalar surface as <code>math</code> at the host library's speed. Each call is
+a plain per-call <code>libm</code> binding — no reassociation, no relaxation — but
+the bits follow the host and are not byte-identical across platforms,
+and there are no domain guards: an out-of-range argument returns
+whatever the host returns, not a raise.</p>
+<p>Targets: <code>c</code> (an <code>import</code> elsewhere fails E5007 at load;
+under the interpreter a call raises E3009). Reference:
+<a href="/stdlib/fastmath/"><code>docs/stdlib/fastmath.md</code></a> ·
+Demos: <code>examples/fastmath_demo</code>, <code>examples/fastmath_elefunt</code>.</p>
+<h2 id="the-quad-package">The <code>quad</code> package</h2>
+<p>QUADPACK's adaptive quadrature, vendored from netlib (f2c-translated
+into the package tree, <code>d1mach</code> as literals, no libf2c) behind the one
+shape today's FFI admits — a scalar callback:</p>
+<pre><code class="language-emo">interface Integrand {
+  def at(x Float64) Float64
+}
+
+enum InfiniteRange { from_bound, to_bound, whole_line }
+
+def integrate(f Integrand, a Float64, b Float64, epsabs Float64,
+  epsrel Float64) (R, (Float64, Float64))
+def integrate_infinite(f Integrand, range InfiniteRange, bound Float64,
+  epsabs Float64, epsrel Float64) (R, (Float64, Float64))
+</code></pre>
+<p>A struct with an <code>at</code> method integrates directly, any state riding the
+callback. <code>integrate</code> runs <code>dqags</code>'s globally adaptive 21-point
+Gauss–Kronrod rule with the ε-algorithm over a finite range;
+<code>integrate_infinite</code> runs the transformed 15-point rule over the three
+infinite ranges the enum names. Success answers <code>(R.ok, (value,
+abserr))</code>; every QUADPACK failure code answers <code>(R.error, reason)</code> in
+netlib's own wording — a convergence failure is a value, not a
+violation, and the whole mapping is in
+<a href="/stdlib/quad/"><code>docs/stdlib/quad.md</code></a>.</p>
+<p>Targets: <code>c</code> (an <code>import</code> elsewhere fails E5007 at load; under the
+interpreter a call raises E3009). Reference:
+<a href="/stdlib/quad/"><code>docs/stdlib/quad.md</code></a> ·
+Demo: <code>examples/quad_demo</code>.</p>
+<h2 id="the-plot-package">The <code>plot</code> package</h2>
+<p>The declarative 2D charting package: a figure is a value — a <code>Figure</code>
+holding <code>Axes</code>, each holding marks — and one call renders it to SVG.
+Pure Emo, so both hosted targets answer byte-for-byte.</p>
+<pre><code class="language-emo">def figure() Figure
+def axes() Axes
+def svg(fig Figure) String
+
+def with_title(t String) Figure
+def with_size(w Float64, h Float64) Figure
+def with_axes(a Array[Axes]) Figure
+
+def with_x_label(s String) Axes
+def with_y_label(s String) Axes
+def with_marks(m Array[Mark]) Axes
+</code></pre>
+<p>The <code>plot.mark</code> submodule carries the marks — bar, line, scatter,
+area, hist, band, box, violin, strip, point, and heatmap — each
+refined through its style value. Colors are <code>(Int64, Int64, Int64)</code>
+sRGB triples, 0–255 per channel. Every label is an SVG <code>&lt;text&gt;</code>
+element, so the package carries no font engine.</p>
+<p><code>svg</code> returns the document; writing it to a file is the caller's step,
+since the package runs on both hosted targets while file IO is native-only.
+The same figure also renders as terminal text and as a PNG file.</p>
+<p>Targets: both hosted targets. Fourteen dataset charts over a validating <code>Table</code> —
+relational, distribution, categorical, and matrix — with log scales,
+fixed domains, legends, faceting, themes, and hand-built marks.
+Reference: <a href="/stdlib/plot/"><code>docs/stdlib/plot.md</code></a> · Guide:
+<a href="https://github.com/emo-lang/emo/blob/develop/docs/guide/plot-guide.md"><code>docs/guide/plot-guide.md</code></a> · Demo: <code>examples/plot_demo</code>.</p>
+<h2 id="the-canvas-package">The <code>canvas</code> package</h2>
+<p>The wasm target's drawing surface: seven doors the browser host
+answers with Canvas 2D calls, one Emo function each — the seam itself,
+not a layer over it. A colour is the packed RGBA word the scene's
+<code>Color.to_int</code> answers, a dash is one of three codes, a text pen's
+<code>y</code> is the baseline. The compiler's Node host accepts the doors as
+no-ops, so a headless run of an artifact that draws stays a run; every
+other target refuses the package at the resolution gate.</p>
+<pre><code class="language-emo">import &quot;canvas&quot;
+
+canvas.clear(0xFF131722)
+canvas.rect(10.0, 20.0, 100.0, 50.0, 4.0, 0xFF336699)
+canvas.text(&quot;BTCUSD&quot;, 8.0, 16.0, 13.0, 400, 0xFFD1D4DC)
+</code></pre>
+<p>Targets: <code>wasm</code> alone. The interpreter has no surface, so each door
+renders its own op as one text line through the same output channel
+<code>println</code> uses — the op stream is the interpreter's golden form.
+Reference: <a href="/stdlib/canvas/"><code>docs/stdlib/canvas.md</code></a> · Host:
+<a href="https://github.com/emo-lang/emo/tree/develop/devtools/browser-host"><code>devtools/browser-host</code></a>.</p>
+<h2 id="the-slog-package">The <code>slog</code> package</h2>
+<p>The structured logger: one line per record, logfmt or JSON, filtered
+by a minimum level. A logger is a <code>Logger</code> value carrying its name,
+level, and format — nothing to configure behind the scenes, nothing
+to tear down, no global state — and the levels and the formats are
+enums, so there is no handle to mistype and no level number to put
+out of range.</p>
+<pre><code class="language-emo">enum Level { debug, info, warn, error }
+enum Format { logfmt, json }
+enum AttrKind { text, i64, f64, bool }
+
+def new(name String, min Level, format Format) Logger
+
+struct Logger {
+  def child(name String) Logger
+  def enabled(level Level) Bool
+  def debug(msg String)
+  def info(msg String)
+  def warn(msg String)
+  def error(msg String)
+  def debug_with(msg String, attrs Map[String, Attr])
+  def info_with(msg String, attrs Map[String, Attr])
+  def warn_with(msg String, attrs Map[String, Attr])
+  def error_with(msg String, attrs Map[String, Attr])
+}
+
+def text(v String) Attr
+def i64(v Int64) Attr
+def f64(v Float64) Attr
+def bool(v Bool) Attr
+</code></pre>
+<p>Levels are ordered, <code>debug &lt; info &lt; warn &lt; error</code>; a record below the
+minimum prints nothing, and <code>enabled</code> answers the same question
+before the caller builds the record. The message alone makes an
+attrs-free record (<code>info(msg)</code>), and the <code>_with</code> form adds the attrs
+(the <code>http.request</code> / <code>request_with</code> pairing); <code>child</code> nests its name
+under the parent's (<code>web</code> + <code>db</code> is <code>web.db</code>) and inherits level and
+format. Records go to stdout with no timestamp — a caller with a time
+in hand passes it as an ordinary attribute.</p>
+<pre><code class="language-emo">import &quot;slog&quot;
+
+const log = slog.new(&quot;web&quot;, slog.Level.info, slog.Format.logfmt)
+log.info_with(&quot;listening&quot;, {&quot;addr&quot;: slog.text(&quot;127.0.0.1:8080&quot;), &quot;port&quot;: slog.i64(8080)})
+// level=info logger=web msg=listening addr=127.0.0.1:8080 port=8080
+
+const cache = log.child(&quot;cache&quot;)
+cache.warn_with(&quot;slow query&quot;, {&quot;ms&quot;: slog.i64(412)})
+// level=warn logger=web.cache msg=&quot;slow query&quot; ms=412
+</code></pre>
+<p>Attrs are a <code>Map[String, Attr]</code> of typed values (<code>slog.text</code>, <code>slog.i64</code>,
+<code>slog.f64</code>, <code>slog.bool</code>): JSON renders text quoted and numbers and
+booleans bare, and logfmt renders text by its quoting rule with numbers
+and booleans bare. Keys are ASCII letters, digits, <code>_</code>, <code>.</code>, <code>-</code> only,
+and every call validates its keys before filtering — a bad key is a
+mistake even when the record would not have printed.</p>
+<p>Targets: both hosted targets. Reference:
+<a href="/stdlib/slog/"><code>docs/stdlib/slog.md</code></a> · Demo: <code>examples/slog_demo</code>.</p>
+<h2 id="the-sync-package">The <code>sync</code> package</h2>
+<p>The coordination package: a wait group — a one-shot countdown that
+lets a process wait for N units of work. Pure Emo over the process
+primitives — a wait group is a process holding a count, <code>done</code> is one
+message, <code>wait</code> is another — so it runs on every target with identical
+observable behavior. It guards nothing: Emo has no shared memory to
+guard (messages are snapshot copies), which is why the package has no
+mutex — a wait group only counts.</p>
+<pre><code class="language-emo">struct WaitGroup {
+  def init(n Int64)
+  def done() Void
+  def wait() Void
+  def stop() Void
+}
+</code></pre>
+<p><code>WaitGroup.new(n)</code> starts a countdown of <code>n</code> units and answers the
+group's handle; <code>done</code> announces one finished unit; <code>wait</code> blocks until
+the count drains and answers immediately once it has; <code>stop</code> ends the
+counter process. Several processes may <code>wait</code> on one group, and each is
+woken. The count is set once and only goes down: a wait group is
+single-use. A <code>done</code> past the count raises at its caller rather than
+vanishing; a <code>wait</code> parked when <code>stop</code> lands raises instead of hanging.</p>
+<pre><code class="language-emo">import &quot;sync&quot;
+
+const wg = sync.WaitGroup.new(3)  // three units of work ahead
+do worker(wg)                // ... each ends with wg.done()
+do worker(wg)
+do worker(wg)
+wg.wait()                    // returns with the third done
+wg.stop()
+</code></pre>
+<p>Every wait-group message on the wire is a tuple tagged <code>"sync"</code> — the
+package name — so the group's traffic never collides with an
+application's own messages.</p>
+<p>Targets: <code>["c", "wasm"]</code>. Reference:
+<a href="/stdlib/sync/"><code>docs/stdlib/sync.md</code></a> · Demo:
+<code>examples/sync_demo</code>.</p>
+<h2 id="the-time-package">The <code>time</code> package</h2>
+<p>The clock: <code>time.now()</code> reads the OS's wall clock (a <code>Time</code> of UTC
+epoch milliseconds), <code>time.mono()</code> reads the monotonic clock
+(nanoseconds — the elapsed-time instrument), and the calendar fields,
+formatting, and differences are pure Emo over the reading, byte-identical
+wherever a golden can pin them. The timing family speaks seconds, like
+<code>net</code>'s timeouts: <code>time.sleep(0.25)</code> parks the process;
+<code>time.after(0.5) -&gt; { ... }</code> runs the block once, its own process; and
+<code>time.tick(3) -&gt; { ... }</code> is the calling process's heartbeat — every
+three seconds, forever, the block's own <code>halt()</code> the stop.</p>
+<pre><code class="language-emo">import &quot;time&quot;
+
+const t = time.now()
+println(t.format_iso())                  // 2026-11-13T08:30:15.123Z
+println(t.format(&quot;Www, DD Mmm YYYY&quot;))    // Fri, 13 Nov 2026
+println(t.format_http())                 // Fri, 13 Nov 2026 08:30:15 GMT
+println(t.weekday())                     // 5 — Friday
+
+const later = time.of(year: 2026, month: 11, day: 15, hour: 8, minute: 30, second: 15, ms: 123)
+println(time.days_between(t, later))     // 2
+println(time.hours_between(t, later))    // 48
+
+const start = time.mono()
+time.sleep(0.25)
+println(time.mono() &gt; start)             // true
+</code></pre>
+<p>Formatting is a strict token layout, not Go's reference time — nine
+tokens (<code>YYYY MM DD hh mm ss mmm Mmm Www</code>), everything else literal,
+a token letter that opens no complete token raises naming the byte —
+and the calendar is UTC always, so a layout's output rides a golden.
+Intervals truncate to whole milliseconds (the honest floor) and refuse
+the rest: a negative or non-finite interval and anything past the
+1e9-second ceiling raise.</p>
+<p>Targets: <code>["c", "wasm"]</code> — the clock
+half runs on wasm through two host imports, and the timing half raises
+at the call there (the wasm driver is synchronous inside one host
+call); <code>riscv64</code> stays undeclared. Reference:
+<a href="/stdlib/time/"><code>docs/stdlib/time.md</code></a> · Demo:
+<code>examples/time_demo</code>.</p>
+<h2 id="the-sql-package">The <code>sql</code> package</h2>
+<p>The SQL parser: SQL text in, an abstract syntax tree out. Pure Emo
+over the shared runtimes — a parsed tree is one struct per grammar node
+(<code>Select</code>/<code>CreateTable</code>/<code>Insert</code>/<code>Update</code>/<code>Delete</code> statements, <code>Expr</code>
+expressions, <code>TableRef</code> table references),
+each answering <code>to_string()</code> with the canonical rendering.</p>
+<pre><code class="language-emo">def parse(text String) (R, Stmt)
+def split(text String) (R, Array[String])
+</code></pre>
+<p><code>SELECT</code> end to end — distinct select lists, joins with <code>ON</code>/<code>USING</code>,
+<code>WHERE</code>, <code>GROUP BY</code>, <code>HAVING</code>, <code>ORDER BY</code>, <code>LIMIT</code>, <code>OFFSET</code> — and the
+full expression grammar underneath: literals, parameters (<code>?</code>, <code>?NNN</code>),
+qualified columns, calls, <code>CAST</code>, <code>CASE</code>, <code>EXISTS</code>, subqueries, and the
+operator tower with standard precedence. Beside <code>SELECT</code>, <code>CREATE
+TABLE</code> (the v0 types, <code>NOT NULL</code>, <code>PRIMARY KEY</code>), multi-row <code>INSERT ...
+VALUES</code>, <code>UPDATE ... SET ... [WHERE]</code>, <code>DELETE FROM ... [WHERE]</code>, and
+<code>BEGIN</code>/<code>COMMIT</code>/<code>ROLLBACK</code> parse and render canonically, with the
+<code>STORE = COLUMN</code> storage tail on <code>CREATE TABLE</code>; <code>split</code> cuts a
+multi-statement string at the lexer's own semicolons. Malformed input is the value
+<code>(R.error, reason)</code>, the reason stating what failed at what byte
+offset; nothing raises, no error codes, no nil.</p>
+<pre><code class="language-emo">import &quot;sql&quot;
+
+const (R.ok, stmt) = sql.parse(&quot;SELECT * FROM users WHERE id = ?1&quot;)
+println(stmt.to_string())   // SELECT * FROM users WHERE id = ?1
+</code></pre>
+<p>Targets: <code>["c", "wasm"]</code>. Reference:
+<a href="/stdlib/sql/"><code>docs/stdlib/sql.md</code></a> · Demos: <code>examples/sql_demo</code>,
+<code>examples/sql_edge</code>.</p>
+<h2 id="the-postgres-package">The <code>postgres</code> package</h2>
+<p>The PostgreSQL client: a direct-style binding over libpq, PostgreSQL's
+own C library. A <code>Conn</code> is one server connection; statements run
+through <code>PQexecParams</code> with <code>$1</code>-style parameters supplied as <code>Param</code>
+values, and a query answers a <code>Rows</code> read by <code>(row, column)</code> with
+typed, checked accessors. The calls are <code>foreign def</code>s against a C
+shim the package carries, and the manifest's <code>pkg_config</code> field
+resolves libpq — pkg-config answers the shim's include path and the
+link's <code>-lpq</code>. Expected failures are values, the <code>net</code> shape: a server
+that is down and a constraint the data broke both answer
+<code>(R.error, reason)</code> carrying the server's message and SQLSTATE.</p>
+<pre><code class="language-emo">def connect(options ConnOptions) (R, Conn)
+def connect_info(info String) (R, Conn)
+def options() ConnOptions
+def text(v String) Param
+def i64(v Int64) Param
+def f64(v Float64) Param
+def bool(v Bool) Param
+def none() Param
+
+struct Conn {
+  def exec(sql String, params Array[Param]) (R, Int64)
+  def query(sql String, params Array[Param]) (R, Rows)
+  def close() Void
+}
+
+struct Rows {
+  def count() Int64
+  def columns() Int64
+  def name(c Int64) String
+  def index_of(wanted String) Int64
+  def text(r Int64, c Int64) String
+  def i64(r Int64, c Int64) Int64
+  def f64(r Int64, c Int64) Float64
+  def bool(r Int64, c Int64) Bool
+  def is_null(r Int64, c Int64) Bool
+  def finish() Void
+}
+</code></pre>
+<pre><code class="language-emo">const (R.ok, rows) = conn.query(
+  &quot;select id, name from users where age &gt; $1&quot;, [postgres.i64(30)])
+var r = 0
+while r &lt; rows.count() {
+  println(&quot;row ${rows.i64(r, 0)}: ${rows.text(r, 1)}&quot;)
+  r = r + 1
+}
+rows.finish()
+</code></pre>
+<p>Targets: <code>["c"]</code> — the calls are foreign defs, which the interpreter
+refuses (E3009), and libpq must resolve through pkg-config at build
+time. Reference: <a href="/stdlib/postgres/"><code>docs/stdlib/postgres.md</code></a> ·
+Demo: <code>examples/postgres_demo</code>.</p>
+<h2 id="the-sqlite3-package">The <code>sqlite3</code> package</h2>
+<p>The database package: a direct-style binding over SQLite's prepared
+statement API. A <code>Database</code> is an open connection; a <code>Statement</code> is one
+compiled SQL text, stepped row by row with typed column reads. It is
+the standard library's first native-binding package: the calls are
+<code>foreign def</code>s against a C shim the package carries, and the manifest's
+<code>link</code> field names the system sqlite3 library — consuming it is plain
+<code>import</code>, no <code>--cclib</code>.</p>
+<pre><code class="language-emo">def open(path String) Database
+
+struct Database {
+  def exec(sql String) Void
+  def prepare(sql String) Statement
+  def last_insert_rowid() Int64
+  def changes() Int64
+  def close() Void
+}
+
+struct Statement {
+  def bind_int(i Int64, v Int64) Void
+  def bind_float(i Int64, v Float64) Void
+  def bind_text(i Int64, v String) Void
+  def bind_null(i Int64) Void
+  def step() Bool
+  def reset() Void
+  def finalize() Void
+  def column_count() Int64
+  def column_name(i Int64) String
+  def column_int(i Int64) Int64
+  def column_float(i Int64) Float64
+  def column_text(i Int64) String
+  def column_is_null(i Int64) Bool
+}
+</code></pre>
+<p>Every failing call raises an ordinary Emo exception whose message names
+the operation and carries SQLite's own error text; reaching the end of
+a statement's rows is a value (<code>step()</code> answering <code>false</code>), not a
+failure. Bind indices are 1-based — they name the <code>?NNN</code> parameters in
+the SQL text; column indices are 0-based. A NULL column reads as <code>""</code>,
+with <code>column_is_null</code> telling the two apart. Strings cross the C
+boundary NUL-terminated, so a String carrying an embedded NUL truncates
+there; blobs wait on <code>Bytes</code> crossing the FFI.</p>
+<p>Targets: <code>["c"]</code> — the calls are foreign defs, which the interpreter
+refuses (E3009), so <code>emo run</code> cannot execute a program that touches the
+package; build it with <code>emo build -t c</code>. Reference:
+<a href="/stdlib/sqlite3/"><code>docs/stdlib/sqlite3.md</code></a> · Demo:
+<code>examples/sqlite3_demo</code>.</p>
+<h2 id="the-term-package">The <code>term</code> package</h2>
+<p>Terminal input on stdin: lines, raw mode, decoded key events, and the
+terminal's size. It is the standard library's other native-binding
+package — the calls are <code>foreign def</code>s against a C shim the package
+carries — and consuming it is plain <code>import</code>.</p>
+<pre><code class="language-emo">def is_tty() Bool
+def size() (R, (Int64, Int64))
+def read_line() (R, String)
+def enable_raw() (R, Int64)
+def restore() (R, Int64)
+def read_key() (R, (Key, Int64))
+</code></pre>
+<p><code>read_line</code> keeps its terminator, like <code>bufio</code>, so a blank line and the
+end of the input are different answers. <code>enable_raw</code> turns off
+canonical processing, echo, and keyboard signals; <code>restore</code> puts the
+saved setting back, and the process's exit path restores it too.
+<code>read_key</code> answers a <code>Key</code> member and a code — a Unicode scalar value
+for <code>Key.char</code>, <code>0</code>–<code>26</code> for <code>Key.ctrl</code> — decoding the sequences behind
+the arrows, Home/End, Insert/Delete, Page Up/Page Down, F1–F12,
+Shift-Tab, and Alt+key. Ctrl-C is a key event while raw mode is on, not
+a signal.</p>
+<p>Targets: <code>["c"]</code> — the calls are foreign defs, which the interpreter
+refuses (E3009), so <code>emo run</code> cannot execute a program that touches the
+package; build it with <code>emo build -t c</code>. Reference:
+<a href="/stdlib/term/"><code>docs/stdlib/term.md</code></a> · Demo: <code>examples/term_demo</code>.</p>
+<h2 id="the-wayland-package">The <code>wayland</code> package</h2>
+<p>The Wayland client protocol in pure Emo over <code>net</code>'s Unix socket: the
+wire codec, the interface tables (the core, <code>wl_shm</code>, <code>xdg-shell</code>)
+with the opcodes stated at their call sites, and the state machine —
+the handshake, the configure-before-commit discipline — the package's
+own. One connection, one socket, direct style; the fd argument rides
+the ancillary queue and takes no word in the stream. The first frame
+an Emo program put on a real compositor (headless sway, the smoke
+leg) went through this package.</p>
+<p>Targets: <code>c</code>.
+Reference: <a href="/stdlib/wayland/">docs/stdlib/wayland.md</a> · Demos:
+<code>examples/wayland_wire</code>, <code>examples/wayland_handshake</code>,
+<code>examples/wayland_paint</code> (the smoke leg:
+<code>devtools/wayland-smoke.sh</code>).</p>
+<h2 id="the-syscall-package">The <code>syscall</code> package</h2>
+<p>The EmoOS gate's user side: typed wrappers over the machine's raw
+<code>ecall</code>, and the only thing a user program sees of the kernel boundary.
+This is not the hosted <code>os</code> — it answers to the EmoOS kernel and admits
+the <code>riscv64</code> target alone. The ABI contract (the crossing, the
+validation, the answer convention) is the kernel's
+<a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-os/docs/syscalls.md"><code>projects/emo-os/docs/syscalls.md</code></a>.</p>
+<pre><code class="language-emo">syscall.write(buf, len)                 // (R, Int64) — bytes to the console
+syscall.win_new(640, 480)               // (R, Int64) — frame number &lt;&lt; 32 | grant id
+syscall.present(grant, 0, 0, 640, 480)  // (R, Int64) — commit a frame
+syscall.input_read()                    // Int64 — one packed input event
+</code></pre>
+<p>A fallible door answers <code>(R.ok, payload)</code> or <code>(R.error, reason)</code>; the
+gate's reasons are <code>outside the caller's memory</code>, <code>not writable</code>,
+<code>bad argument</code>, <code>the kernel is out of a resource</code>, <code>no such file</code>, and
+<code>broken pipe</code>. Buffers are raw addresses in the calling program's own
+memory, checked by the gate before it reads or writes. <code>read</code>,
+<code>input_read</code> and <code>sig_pending</code> answer the raw <code>Int64</code> instead, and
+<code>exit</code> never returns.</p>
+<p>The doors cover the console and process half (<code>exit</code>, <code>write</code>, <code>read</code>,
+<code>input_read</code>, <code>spawn</code>, <code>wait</code>, <code>exec</code>, <code>execve</code>), the filesystem
+(<code>file_write</code>, <code>file_read</code>, <code>file_list</code>, <code>list_dir</code>, <code>file_remove</code>),
+the signals (<code>kill</code>, <code>sig_action</code>, <code>sig_mask</code>, <code>sig_pending</code>), the
+clock (<code>time</code>), and the desktop protocol's compositor surface —
+window buffers, roles, workspaces, notifications, the clipboard, and
+the frame pulse.</p>
+<p>Targets: <code>["riscv64"]</code>. Reference:
+<a href="/stdlib/syscall/"><code>docs/stdlib/syscall.md</code></a> · Examples:
+<code>projects/emo-desktop/fb/apps/files/</code>, <code>projects/emo-desktop/fb/winbuf/</code>.</p>
+<h2 id="the-wasm-package">The <code>wasm</code> package</h2>
+<p>A WebAssembly runtime written in Emo — decoder, validator, and
+interpreter, the way wazero is a runtime written in Go. The bar is the
+official spec suite and the bar is met: every binary <code>assert_malformed</code>
+and <code>assert_invalid</code> case rejected in the right phase, every
+<code>assert_return</code> bit-exact across the vendored run corpus. It also
+speaks the WasmGC dialect <code>emo build --target wasm</code> emits and carries
+the <code>emo</code> host built in, so <code>projects/emo-wasm</code> runs the compiler's
+own artifacts.</p>
+<pre><code class="language-emo">wasm.load(data Bytes)                     // (R, Int64) — the module handle
+wasm.instantiate(module, imports)         // (R, Int64) — the host table rides here
+wasm.call(inst, &quot;fac&quot;, [wasm.i64(10)])    // (R, Array[(Int64, Int64)])
+wasm.read_memory(inst, ptr, len)          // (R, Bytes)
+</code></pre>
+<p>A wasm value rides the runtime's <code>(kind, bits)</code> pair — the
+constructors (<code>i32</code>/<code>i64</code>/<code>f32</code>/<code>f64</code>) build one, the accessors
+(<code>as_i32</code> and friends) read one back, and the encoding is pinned in the
+reference. The host table is <code>(module, name, fn)</code> triples whose
+closures serve function imports — arguments in, one value out —
+resolving ahead of the register namespace and the built-in <code>spectest</code>
+host, and refusing an entry that names no import (a caller's typo,
+surfaced, not carried).</p>
+<p>Targets: <code>["c"]</code>. Reference:
+<a href="/stdlib/wasm/"><code>docs/stdlib/wasm.md</code></a> · Demo: <code>examples/wasm_demo</code>.</p>
+<h2 id="the-gc-package">The <code>gc</code> package</h2>
+<p>The GC heap's allocator and collector: a first-fit free list and a
+mark-sweep collector written in pure Emo over the object-model doors
+the interpreter run admits (<a href="https://github.com/emo-lang/emo/blob/develop/docs/gc-heap.md"><code>docs/gc-heap.md</code></a> is the
+design note). The arena belongs to the host; the carving, the free
+geometry with its split and merge, the tracing, and the sweep belong
+to this package. One source serves the three hosts that answer the
+same doors — the interpreter run, the <code>c</code> target, and the <code>riscv64</code>
+metal — byte-identically; every other build target refuses the family
+at check time (E4032).</p>
+<pre><code class="language-emo">gc.arena(65536)      // once per run: the arena the allocator carves from
+gc.s_new(4)          // a four-field struct; the handle is slot 0's address
+gc.collect()         // mark from the roots, sweep the rest, answer the words reclaimed
+gc.compact()         // mark, slide, rewrite references, answer the tail
+</code></pre>
+<p>A heap word is self-describing by parity: an even word is a scalar
+(stored shifted left one bit), an odd word is a reference, and <code>0</code> is
+null. A handle a collection must respect lives in a root (<code>ref_new</code>);
+a bare <code>var</code> holding one is invisible to the collector, and the block
+it names dies at the next <code>collect</code>.</p>
+<p>Targets: the interpreter run, <code>c</code>, <code>riscv64</code>. Reference:
+<a href="/stdlib/gc/"><code>docs/stdlib/gc.md</code></a> · Demo: <code>examples/gc_demo</code>.</p>
+<h2 id="the-lexer-package">The <code>lexer</code> package</h2>
+<p>Emo source cut into the tokens the compiler's own lexer finds, with
+the same boundaries and spellings, plus what that lexer throws away:
+every prose comment (<code>Cmt</code>), the line breaks before each token (<code>nl</code>),
+each token's 1-based line and byte column, and the leading comments
+waiting on each token (<code>pre</code>). Directives (<code>// #name</code>, <code>// @name</code>)
+lex as their own <code>directive</code> tokens with their arguments as ordinary
+tokens after them; strings split into <code>str_open</code>, <code>chunk</code>,
+<code>interp_open</code>/<code>interp_close</code> holes, and <code>str_end</code> without re-spelling
+a single escape. Malformed input returns <code>(R.error, reason)</code> with
+<code>reason</code> reading <code>lexer: &lt;line&gt;:&lt;col&gt;: &lt;message&gt;</code>.</p>
+<p>Targets: <code>["c", "wasm"]</code>. Reference:
+<a href="/stdlib/lexer/"><code>docs/stdlib/lexer.md</code></a> · Demo:
+<code>examples/lexer_demo</code>.</p>
+    <footer class="page-footer">
+      <p>Built from <code>docs/stdlib.md</code>; the Chinese mirror is published alongside it.</p>
+      <p><a href="/stdlib/stdlib.md">source</a> · <a href="https://github.com/emo-lang/emo">GitHub</a> · MIT License</p>
+    </footer>
+  </main>
+</div>
+<script>
+document.querySelectorAll('pre').forEach(function (pre) {
+  if (pre.classList.contains('output')) return;
+  var code = pre.querySelector('code');
+  if (!code) return;
+  var button = document.createElement('button');
+  button.className = 'copy';
+  button.type = 'button';
+  button.textContent = 'copy';
+  button.addEventListener('click', function () {
+    navigator.clipboard.writeText(code.innerText).then(function () {
+      button.textContent = 'copied';
+      setTimeout(function () { button.textContent = 'copy'; }, 1200);
+    });
+  });
+  pre.appendChild(button);
+});
+
+(function () {
+  var root = document.documentElement;
+
+  var btn = document.querySelector('.theme-toggle');
+  if (btn) {
+    var lightLabel = btn.getAttribute('data-label-light') || 'Switch to light theme';
+    var darkLabel = btn.getAttribute('data-label-dark') || 'Switch to dark theme';
+    function isDark() { return root.getAttribute('data-theme') === 'dark'; }
+    function label() {
+      var next = isDark() ? lightLabel : darkLabel;
+      btn.setAttribute('aria-label', next);
+      btn.title = next;
+    }
+    btn.addEventListener('click', function () {
+      if (isDark()) {
+        root.removeAttribute('data-theme');
+        try { localStorage.setItem('emo-theme', 'light'); } catch (e) {}
+      } else {
+        root.setAttribute('data-theme', 'dark');
+        try { localStorage.setItem('emo-theme', 'dark'); } catch (e) {}
+      }
+      label();
+    });
+    label();
+  }
+
+  var menu = document.querySelector('.menu-toggle');
+  var mask = document.querySelector('.sidebar-mask');
+  function closeSidebar() {
+    document.body.classList.remove('sidebar-open');
+    if (menu) menu.setAttribute('aria-expanded', 'false');
+  }
+  if (menu) {
+    menu.addEventListener('click', function () {
+      var open = document.body.classList.toggle('sidebar-open');
+      menu.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
+  if (mask) mask.addEventListener('click', closeSidebar);
+  document.querySelectorAll('.sidebar a').forEach(function (a) {
+    a.addEventListener('click', closeSidebar);
+  });
+
+  document.querySelectorAll('.content h2[id], .content h3[id]').forEach(function (h) {
+    if (h.querySelector('.header-anchor')) return;
+    var a = document.createElement('a');
+    a.className = 'header-anchor';
+    a.href = '#' + h.id;
+    a.textContent = '#';
+    a.setAttribute('aria-hidden', 'true');
+    h.insertBefore(a, h.firstChild);
+  });
+
+  var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.page-toc a'));
+  if (tocLinks.length && 'IntersectionObserver' in window) {
+    var byId = {};
+    tocLinks.forEach(function (a) {
+      var id = decodeURIComponent(a.getAttribute('href').slice(1));
+      byId[id] = a;
+    });
+    var current = null;
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var link = byId[entry.target.id];
+        if (!link || link === current) return;
+        if (current) current.classList.remove('active');
+        link.classList.add('active');
+        current = link;
+      });
+    }, { rootMargin: '-70px 0px -75% 0px' });
+    document.querySelectorAll('.content h2[id], .content h3[id]').forEach(function (h) {
+      observer.observe(h);
+    });
+  }
+})();
+</script>
+
+</body>
+</html>

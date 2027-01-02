@@ -1,0 +1,1063 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>os 包 API — Emo</title>
+<meta name="description" content="The standard library&#x27;s process-level surface: process ids, fork, execv, execvp, waitpid, pipes, descriptor plumbing, the environment, the signals, the working…">
+<link rel="icon" href="/logo.png">
+<script>
+(function () {
+  try {
+    if (localStorage.getItem('emo-theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+:root {
+  --bg: #ffffff;
+  --panel: #f6f8fa;
+  --sunk: #f6f8fa;
+  --line: #eaecef;
+  --text: #2c3e50;
+  --dim: #6a737d;
+  --accent: #3eaf7c;
+  --accent-dim: #c6e8d8;
+  --header-bg: rgba(255, 255, 255, 0.92);
+  --code-text: #476582;
+  --strong: #2c3e50;
+  --out-bg: #f0f9f4;
+  --out-text: #2d6a4f;
+  --on-accent: #ffffff;
+  --sidebar-bg: #f7f8fa;
+  --navbar-h: 3.2rem;
+  --mono: "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", Arial, sans-serif;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #1e1e20;
+  --panel: #252529;
+  --sunk: #252529;
+  --line: #3a3a3f;
+  --text: #eaecef;
+  --dim: #9da5b0;
+  --accent: #4fc08d;
+  --accent-dim: #2f6b4f;
+  --header-bg: rgba(30, 30, 32, 0.92);
+  --code-text: #c8d3e0;
+  --strong: #ffffff;
+  --out-bg: #1e2a24;
+  --out-text: #a8d8c2;
+  --on-accent: #0b120e;
+  --sidebar-bg: #202024;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* ---- navbar ---- */
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: var(--navbar-h);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 1.5rem;
+  background: var(--header-bg);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--line);
+}
+.site-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  white-space: nowrap;
+}
+.site-name span { color: var(--accent); }
+.site-name:hover { text-decoration: none; }
+.nav-links { display: flex; align-items: center; gap: 1.2rem; margin-left: 1rem; font-size: 0.82rem; }
+.nav-link { color: var(--text); }
+.nav-link:hover { color: var(--accent); text-decoration: none; }
+.nav-link.active { color: var(--accent); font-weight: 600; }
+.nav-controls { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; }
+.menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  padding: 0;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.menu-toggle svg { width: 1.1rem; height: 1.1rem; }
+.lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  line-height: 1;
+}
+.lang-toggle .lang { display: inline-block; padding: 0.35rem 0.5rem; color: var(--dim); }
+.lang-toggle a.lang:hover { color: var(--text); background: var(--panel); text-decoration: none; }
+.lang-toggle .lang.active { color: var(--on-accent); background: var(--accent); font-weight: 600; }
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.theme-toggle:hover { color: var(--accent); }
+.theme-toggle svg { width: 0.9rem; height: 0.9rem; display: block; }
+.github-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  color: var(--dim);
+  border-radius: 6px;
+}
+.github-link:hover { color: var(--text); background: var(--panel); text-decoration: none; }
+.github-link svg { width: 0.95rem; height: 0.95rem; display: block; }
+.theme-toggle .icon-sun { display: none; }
+.theme-toggle .icon-moon { display: block; }
+[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+
+/* ---- page: sidebar + content ---- */
+.page { display: grid; grid-template-columns: 14.4rem minmax(0, 1fr); align-items: start; }
+.sidebar {
+  position: sticky;
+  top: var(--navbar-h);
+  height: calc(100vh - var(--navbar-h));
+  overflow-y: auto;
+  padding: 1.25rem 0.75rem 1.75rem;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--line);
+  font-size: 0.82rem;
+}
+.sidebar-group { margin-bottom: 1.75rem; }
+.sidebar-heading {
+  margin: 0.2rem 0 0.4rem 0.6rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.page-toc { list-style: none; margin: 0; padding: 0; }
+.page-toc ul { list-style: none; margin: 0; padding-left: 0.85rem; }
+.page-toc li { margin: 0.15rem 0; }
+.page-toc a {
+  display: block;
+  padding: 0.18rem 0.6rem;
+  color: var(--dim);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+.page-toc a:hover { color: var(--accent); text-decoration: none; }
+.page-toc a.active { color: var(--accent); font-weight: 600; }
+.sidebar-mask { display: none; }
+
+/* ---- content ---- */
+.content {
+  min-width: 0;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 1.75rem 2rem 3.5rem;
+  overflow-wrap: break-word;
+}
+.content h1 { font-size: 1.85rem; line-height: 1.3; margin: 0 0 0.8rem; }
+.content h2 {
+  font-size: 1.35rem;
+  line-height: 1.35;
+  margin: 2rem 0 0.75rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--line);
+}
+.content h3 { font-size: 1.1rem; margin: 1.5rem 0 0.6rem; }
+.content h1, .content h2, .content h3 { font-weight: 600; }
+.content h1, .content h2, .content h3 { scroll-margin-top: calc(var(--navbar-h) + 0.75rem); }
+.content p { margin: 0.8rem 0; }
+.content ul, .content ol { margin: 0.8rem 0; padding-left: 1.4rem; }
+.content li { margin: 0.25rem 0; }
+.content strong { font-weight: 600; color: var(--strong); }
+.content img { max-width: 100%; }
+code {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  color: var(--code-text);
+  background: var(--panel);
+  padding: 0.2rem 0.4rem;
+  border-radius: 3px;
+}
+pre {
+  position: relative;
+  margin: 0.9rem 0;
+  padding: 1rem 1.25rem;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: auto;
+}
+pre code {
+  display: block;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--code-text);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  white-space: pre;
+}
+pre.output { background: var(--out-bg); border-color: var(--accent-dim); }
+pre.output code { color: var(--out-text); }
+pre .copy {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.15rem 0.45rem;
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  color: var(--dim);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+pre:hover .copy { opacity: 1; }
+pre .copy:hover { color: var(--accent); }
+table { width: 100%; border-collapse: collapse; margin: 0.9rem 0; font-size: 0.8rem; }
+th, td { border: 1px solid var(--line); padding: 0.5em 0.8em; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+blockquote {
+  margin: 1rem 0;
+  padding: 0.2rem 0.9rem;
+  border-left: 0.2rem solid var(--line);
+  color: var(--dim);
+}
+hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
+.header-anchor {
+  float: left;
+  margin-left: -1em;
+  color: var(--accent);
+  opacity: 0;
+  text-decoration: none;
+}
+.content h2:hover .header-anchor, .content h3:hover .header-anchor { opacity: 1; text-decoration: none; }
+.page-footer {
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 0.75rem;
+}
+.page-footer p { margin: 0.25rem 0; }
+
+@media (max-width: 900px) {
+  .nav-links { display: none; }
+  .menu-toggle { display: inline-flex; }
+  .navbar { padding: 0 1rem; gap: 0.6rem; }
+  .site-name { font-size: 1.05rem; }
+  .page { grid-template-columns: 1fr; }
+  .sidebar {
+    position: fixed;
+    top: var(--navbar-h);
+    left: 0;
+    width: 80%;
+    max-width: 20rem;
+    height: calc(100vh - var(--navbar-h));
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    z-index: 30;
+    box-shadow: 2px 0 8px rgba(0, 0, 0, 0.12);
+  }
+  body.sidebar-open .sidebar { transform: none; }
+  .sidebar-mask {
+    display: none;
+    position: fixed;
+    inset: var(--navbar-h) 0 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 25;
+  }
+  body.sidebar-open .sidebar-mask { display: block; }
+  .content { padding: 1.25rem 1rem 2.5rem; }
+  .content h1 { font-size: 1.6rem; }
+  table { display: block; overflow-x: auto; }
+  th, td { overflow-wrap: anywhere; }
+}
+
+.sidebar-sections { margin-bottom: 0.5rem; }
+.sidebar-sections a { font-size: 0.79rem; }
+
+/* ---- API reference ---- */
+html:has(.api-content) { scroll-behavior: auto; }
+.content.api-content { width: 100%; min-width: 0; max-width: 1080px; margin: 0 auto; }
+@media (max-width: 900px) {
+  html:has(.api-content) .page { grid-template-columns: minmax(0, 1fr); }
+}
+.sidebar-sections a.active { font-weight: 600; }
+.api-filter-box { margin: 0 0 0.9rem 0; padding: 0 0.35rem; }
+.api-filter-input, .api-search-input {
+  width: 100%; padding: 0.5rem 0.7rem; font: inherit; font-size: 0.85rem;
+  color: var(--text); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 6px; outline: none;
+}
+.api-filter-input:focus, .api-search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-dim); }
+.api-filter-count { font-size: 0.72rem; color: var(--dim); margin: 0.35rem 0 0; min-height: 1em; }
+.sidebar-details { margin: 0.5rem 0 0; }
+.sidebar-details summary { cursor: pointer; color: var(--dim); font-size: 0.78rem; padding: 0.2rem 0.6rem; }
+.sidebar-details ul { list-style: none; padding: 0.2rem 0 0 0.5rem; margin: 0; max-height: 22rem; overflow-y: auto; }
+.sidebar-details li { margin: 0; }
+.sidebar-details a { display: block; padding: 0.15rem 0.55rem; font-size: 0.74rem; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar-details a:hover, .sidebar-details a.active { color: var(--accent); text-decoration: none; }
+.api-hero { padding: 0.25rem 0 1rem; }
+.api-hero h1 { margin-bottom: 0.5rem; }
+.api-lead { font-size: 0.95rem; color: var(--dim); max-width: 50rem; }
+.api-big-search { margin: 1.2rem 0 0.4rem; position: relative; }
+.api-big-search .api-search-input { font-size: 1rem; padding: 0.8rem 1rem; background: var(--panel); }
+.api-search-results { margin: 0.6rem 0 1.4rem; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.api-search-results:empty { display: none; }
+.api-search-hit { display: flex; align-items: baseline; gap: 0.65rem; padding: 0.55rem 0.85rem; border-bottom: 1px solid var(--line); color: var(--text); }
+.api-search-hit:last-child { border-bottom: none; }
+.api-search-hit:hover { background: var(--panel); text-decoration: none; }
+.api-search-hit code { background: none; padding: 0; color: var(--text); font-weight: 600; flex-shrink: 0; }
+.api-search-hit .hit-kind { font-size: 0.68rem; color: var(--accent); border: 1px solid var(--accent-dim); border-radius: 4px; padding: 0 0.35rem; white-space: nowrap; }
+.api-search-hit .hit-summary { color: var(--dim); font-size: 0.76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.api-hint { color: var(--dim); font-size: 0.78rem; margin: 0.4rem 0 1rem; }
+.api-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0.85rem; margin: 1rem 0 1.6rem; }
+.api-pkg-card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; padding: 0.9rem 1rem; background: var(--bg); transition: border-color 120ms; }
+.api-pkg-card:hover { border-color: var(--accent); text-decoration: none; }
+.api-pkg-card .pkg-title { font-family: var(--mono); font-weight: 700; font-size: 0.98rem; color: var(--text); }
+.api-pkg-card .pkg-summary { color: var(--dim); font-size: 0.78rem; line-height: 1.5; margin: 0.45rem 0 0.6rem; flex: 1; }
+.api-pkg-card .pkg-stats { color: var(--dim); font-size: 0.7rem; }
+.api-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-left: 0.2rem; vertical-align: middle; }
+.badge { display: inline-block; font-family: var(--sans); font-size: 0.66rem; font-weight: 600; line-height: 1.5; padding: 0.05rem 0.42rem; border-radius: 4px; background: var(--panel); color: var(--dim); border: 1px solid var(--line); white-space: nowrap; }
+.badge-struct { color: var(--accent); border-color: var(--accent-dim); background: var(--out-bg); }
+.badge-class { color: #7c5cfc; border-color: rgba(124, 92, 252, 0.3); }
+.badge-target { font-family: var(--mono); font-weight: 500; }
+.badge-note { font-weight: 400; }
+.api-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.4rem 0 0.8rem; color: var(--dim); font-size: 0.78rem; }
+.api-meta-row code { font-size: 0.78rem; }
+.api-card { border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.2rem; margin: 0.9rem 0; background: var(--bg); scroll-margin-top: calc(var(--navbar-h) + 1rem); }
+.api-card[hidden], .api-type-block[hidden], .api-kind-group[hidden] { display: none !important; }
+.api-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.45rem; }
+.api-card h4 { margin: 0; font-size: 1rem; font-weight: 600; font-family: var(--mono); scroll-margin-top: calc(var(--navbar-h) + 1rem); overflow-wrap: anywhere; }
+.api-card h4 .owner-name { color: var(--dim); font-weight: 500; }
+.api-type-head h3, .api-type-card h4 { font-size: 1.08rem; }
+.api-signature { margin: 0.55rem 0 0.75rem; padding: 0.65rem 0.85rem; background: var(--sunk); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 6px; overflow-x: auto; font-family: var(--mono); font-size: 0.8rem; line-height: 1.6; white-space: pre; color: var(--code-text); }
+.type-ref { color: var(--accent); text-decoration: none; font-weight: 500; }
+.type-ref:hover { text-decoration: underline; }
+.api-return { margin: 0.55rem 0; font-size: 0.86rem; }
+.api-return .ret-label { font-weight: 600; color: var(--strong); margin-right: 0.45rem; }
+.api-return-note { display: block; color: var(--dim); font-size: 0.78rem; margin-top: 0.25rem; }
+.api-table { font-size: 0.8rem; }
+.api-table code { white-space: nowrap; }
+.api-table td p { margin: 0.1rem 0; }
+.api-muted { color: var(--dim); font-size: 0.8rem; }
+.api-usage-title { font-size: 0.76rem; font-weight: 600; color: var(--dim); text-transform: uppercase; letter-spacing: 0.04em; margin: 0.85rem 0 0.25rem; }
+.api-card pre { margin: 0.45rem 0 0.2rem; }
+.api-subtle-block { border-left: 2px solid var(--line); padding-left: 0.9rem; margin: 0.9rem 0; }
+.api-methods-heading { margin: 1.3rem 0 0.4rem; font-size: 0.95rem; font-weight: 600; color: var(--dim); }
+.api-kind-group { margin-bottom: 1.8rem; }
+.api-kind-group > h3 { scroll-margin-top: calc(var(--navbar-h) + 0.8rem); }
+.api-type-block { margin-bottom: 1.5rem; }
+.api-module-head { margin-top: 2.4rem; padding-top: 0.8rem; border-top: 2px solid var(--line); }
+.api-module-head:first-of-type { border-top: none; }
+details.real-examples { margin: 0.6rem 0 0.2rem; font-size: 0.8rem; }
+details.real-examples summary { cursor: pointer; color: var(--accent); font-weight: 500; }
+details.real-examples .ex-source { font-size: 0.72rem; color: var(--dim); margin: 0.6rem 0 0.2rem; }
+details.api-doc-notes { margin: 0.5rem 0; }
+details.api-doc-notes summary { cursor: pointer; color: var(--accent); font-size: 0.8rem; }
+.api-doc-prose { font-size: 0.86rem; line-height: 1.65; }
+.api-doc-prose p { margin: 0.45rem 0; }
+.api-doc-prose ul, .api-doc-prose ol { margin: 0.4rem 0; }
+.api-providers { font-size: 0.78rem; color: var(--dim); margin: 0.6rem 0; line-height: 1.8; }
+.api-providers a { font-family: var(--mono); font-size: 0.74rem; margin-right: 0.35rem; }
+.api-source-link { font-size: 0.72rem; color: var(--dim); white-space: nowrap; font-weight: 400; font-family: var(--sans); }
+.api-source-link:hover { color: var(--accent); }
+.page-toc .api-toc-type { font-family: var(--mono); font-size: 0.73rem; }
+@media (max-width: 900px) {
+  .api-grid { grid-template-columns: 1fr; }
+  .api-search-hit .hit-summary { display: none; }
+}
+</style>
+</head>
+<body>
+<header class="navbar">
+  <button class="menu-toggle" type="button" aria-label="菜单" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+  </button>
+  <a class="site-name" href="/zh/">emo<span>.docs</span></a>
+  <nav class="nav-links"><a class="nav-link" href="/zh/">概览</a><a class="nav-link" href="/zh/intro/">语言</a><a class="nav-link active" href="/zh/api/">API 参考</a><a class="nav-link" href="/zh/stdlib/">标准库指南</a><a class="nav-link" href="/zh/guides/emo-ui/intro">EmoUI</a></nav>
+  <div class="nav-controls">
+    <div class="lang-toggle" role="group" aria-label="Language"><a class="lang" href="/api/os/">EN</a><span class="lang active" aria-current="true">中文</span></div>
+    <button class="theme-toggle" type="button" aria-label="切换到深色主题" title="切换到深色主题" data-label-light="切换到浅色主题" data-label-dark="切换到深色主题">
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+    <a class="github-link" href="https://github.com/emo-lang/emo" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+    </a>
+  </div>
+</header>
+<div class="page">
+  <aside class="sidebar" id="sidebar">
+    <div class="api-filter-box"><input class="api-filter-input" type="search" data-api-page-filter placeholder="过滤符号或类型…" aria-label="本页过滤"><p class="api-filter-count"></p></div><ul class="page-toc"><li><a href="#module-os">os</a></li></ul><details class="sidebar-details"><summary>类型 (1)</summary><ul><li><a class="api-toc-type" href="#type-os-file">File</a></li></ul></details><details class="sidebar-details"><summary>包列表 (43)</summary><ul><li><a href="/zh/api/base64/">base64</a></li><li><a href="/zh/api/bufio/">bufio</a></li><li><a href="/zh/api/bytes/">bytes</a></li><li><a href="/zh/api/canvas/">canvas</a></li><li><a href="/zh/api/config/">config</a></li><li><a href="/zh/api/crypto/">crypto</a></li><li><a href="/zh/api/csv/">csv</a></li><li><a href="/zh/api/dom/">dom</a></li><li><a href="/zh/api/dotenv/">dotenv</a></li><li><a href="/zh/api/fastmath/">fastmath</a></li><li><a href="/zh/api/file/">file</a></li><li><a href="/zh/api/float/">float</a></li><li><a href="/zh/api/gc/">gc</a></li><li><a href="/zh/api/hex/">hex</a></li><li><a href="/zh/api/http/">http</a></li><li><a href="/zh/api/httpd/">httpd</a></li><li><a href="/zh/api/io/">io</a></li><li><a href="/zh/api/json/">json</a></li><li><a href="/zh/api/lexer/">lexer</a></li><li><a href="/zh/api/math/">math</a></li><li><a href="/zh/api/net/">net</a></li><li><a class="active" href="/zh/api/os/">os</a></li><li><a href="/zh/api/playwright/">playwright</a></li><li><a href="/zh/api/plot/">plot</a></li><li><a href="/zh/api/postgres/">postgres</a></li><li><a href="/zh/api/quad/">quad</a></li><li><a href="/zh/api/rand/">rand</a></li><li><a href="/zh/api/slog/">slog</a></li><li><a href="/zh/api/sql/">sql</a></li><li><a href="/zh/api/sqlite3/">sqlite3</a></li><li><a href="/zh/api/sync/">sync</a></li><li><a href="/zh/api/syscall/">syscall</a></li><li><a href="/zh/api/template/">template</a></li><li><a href="/zh/api/term/">term</a></li><li><a href="/zh/api/time/">time</a></li><li><a href="/zh/api/toml/">toml</a></li><li><a href="/zh/api/uuid/">uuid</a></li><li><a href="/zh/api/valkey/">valkey</a></li><li><a href="/zh/api/wasm/">wasm</a></li><li><a href="/zh/api/wayland/">wayland</a></li><li><a href="/zh/api/websocket/">websocket</a></li><li><a href="/zh/api/xml/">xml</a></li><li><a href="/zh/api/yaml/">yaml</a></li></ul></details><div class="sidebar-group"><p class="sidebar-heading">文档导航</p><ul class="page-toc sidebar-sections"><li><a class="" href="/zh/intro/">语言参考</a></li><li><a class="" href="/zh/lang/">核心类型指南</a></li><li><a class="active" href="/zh/api/">API 参考</a></li><li><a class="" href="/zh/stdlib/">标准库指南</a></li><li><a class="" href="/zh/guides/tour/">语言导览</a></li><li><a class="" href="/zh/guides/emo-ui/intro">EmoUI 指南</a></li></ul></div>
+  </aside>
+  <div class="sidebar-mask"></div>
+  <main class="content api-content">
+<div class="api-hero" id="package-overview"><h1><code>os</code> — API 参考文档</h1><div class="api-meta-row"><div class="api-badges"><span class="badge">版本 0.1.0</span><span class="badge badge-target">c</span><span class="badge badge-target">wasm</span></div></div><p class="api-muted">依赖包: 无（自包含）</p><p><a href="/zh/stdlib/os/"><strong>使用指南 →</strong></a></p><p class="api-hint">签名、字段类型、参数类型和返回值类型均由编译器 AST 提取并经 Emo_check 类型检查确认；源码链接指向声明所在行。</p><div class="api-doc-prose"><p>The standard library's process-level surface: process ids, <a class="doc-ref" href="/zh/api/os/#fn-os-fork"><code>fork</code></a>, <a class="doc-ref" href="/zh/api/os/#fn-os-execv"><code>execv</code></a>, <a class="doc-ref" href="/zh/api/os/#fn-os-execvp"><code>execvp</code></a>, <a class="doc-ref" href="/zh/api/os/#fn-os-waitpid"><code>waitpid</code></a>, pipes, descriptor plumbing, the environment, the signals, the working directory, directory listing, open files, and raw (unbuffered, fd-based) IO — the machinery a systems program needs before it can build anything else (a shell, for one). Unlike the format packages, <code>os</code> is not pure Emo: its calls dispatch to the runtime's implementations, backed by POSIX, and it declares only the targets whose host carries the surface — <code>c</code> and <code>wasm</code> (the fd, directory, and working-directory half; the process half raises at the call there, naming the capability). Declaring it for the bytecode target is a package error before any code runs.</p></div><div class="api-meta-row"><strong>package.emo</strong></div><pre><code class="language-emo">deps {
+  &quot;os&quot; = &quot;0.1.0&quot;
+}</code></pre><div class="api-meta-row"><strong>import</strong></div><pre><code class="language-emo">import &quot;os&quot;</code></pre></div><section class="api-module"><div class="api-module-head"><h2 id="module-os">os <span class="api-muted">(包入口模块)</span></h2><details class="api-doc-notes"><summary>模块说明</summary><div class="api-doc-prose"><p>The os module: the process-level surface a systems program needs —
+process ids, fork, exec, wait, pipes, descriptor plumbing, the
+environment, the signals, the working directory, directory listing,
+and raw (unbuffered, fd-based) file IO. Data-driven failures
+are values: the call returns <code>(R.ok, value)</code> or <code>(R.error, reason)</code>,
+the reason a string stating exactly which system call failed and why
+(<code>os: open /x: no such file...</code>) — no error codes, no nil.</p>
+<p>The descriptor surface comes in two layers. File wraps an open
+descriptor as a stream — read, write, close — for code that treats
+a file like any other stream; it raises on failure, because the
+stream shapes it satisfies have no second answer. The raw calls
+below take and answer numbers with the <code>(R.ok, value)</code> split
+intact, for code that decides what a failure means.</p>
+<p>The module is POSIX: it runs on the c target, the one
+with a Unix-shaped host. On the wasm target the fd, directory, and
+working-directory half runs — every call crosses to the host's own
+file system through the module's syscalls — while the process half
+(fork, exec, wait, pipe, the process ids, the descriptor plumbing,
+the environment, the signals, isatty, argv) raises when called: a
+WasmGC module has no process to fork. The bytecode target stays
+undeclared: declaring this package for it is a package error before
+any code runs.</p>
+<p>waitpid returns the kernel's raw 16-bit status word, decoded by the
+wait_* helpers below — the same encoding every Unix kernel uses, so
+the numbers survive unchanged across the c target. The
+wait_* decoders themselves are pure bit arithmetic and run everywhere
+the package resolves.</p></div></details></div><section class="api-kind-group" id="sec-os-functions-group"><h3 id="sec-os-functions">函数 (45)</h3><article class="api-card api-entry" id="fn-os-getpid" data-search="os.getpid getpid int64"><div class="api-card-head"><h4>getpid</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L43" target="_blank" rel="noopener noreferrer">L43</a></div></div><div class="api-signature"><code>def getpid() <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></div><p class="api-muted">委托给: <code>emo.os_getpid</code> — <code>emo.os_getpid()</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></div><p class="api-muted">无参数。</p><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+const result = os.getpid()</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L78" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">case os.kill(os.getpid(), 99) {
+  (R.error, why) then { println(why) }
+  (R.ok, _)     then { println(&quot;unexpected ok&quot;) }
+}</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L147" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">println(os.getpid() != os.getppid())</code></pre></details></article><article class="api-card api-entry" id="fn-os-getppid" data-search="os.getppid getppid int64"><div class="api-card-head"><h4>getppid</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L47" target="_blank" rel="noopener noreferrer">L47</a></div></div><div class="api-signature"><code>def getppid() <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></div><p class="api-muted">委托给: <code>emo.os_getppid</code> — <code>emo.os_getppid()</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></div><p class="api-muted">无参数。</p><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+const result = os.getppid()</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (1)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L147" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">println(os.getpid() != os.getppid())</code></pre></details></article><article class="api-card api-entry" id="fn-os-sleep-ms" data-search="os.sleep_ms sleep_ms (r, int64) the pause: the milliseconds a caller waits, nanoseconds off the
+host&#x27;s clock. ms int64"><div class="api-card-head"><h4>sleep_ms</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L53" target="_blank" rel="noopener noreferrer">L53</a></div></div><div class="api-signature"><code>def sleep_ms(ms <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>The pause: the milliseconds a caller waits, nanoseconds off the
+host's clock.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>ms</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.sleep_ms(1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-os-fork" data-search="os.fork fork (r, int64)"><div class="api-card-head"><h4>fork</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L57" target="_blank" rel="noopener noreferrer">L57</a></div></div><div class="api-signature"><code>def fork() (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><p class="api-muted">委托给: <code>emo.os_fork</code> — <code>emo.os_fork()</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><p class="api-muted">无参数。</p><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.fork() {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L41" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">const (R.ok, pid) = os.fork()</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L82" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">const (R.ok, gone) = os.fork()</code></pre></details></article><article class="api-card api-entry" id="fn-os-waitpid" data-search="os.waitpid waitpid (int64, int64) pid int64"><div class="api-card-head"><h4>waitpid</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L61" target="_blank" rel="noopener noreferrer">L61</a></div></div><div class="api-signature"><code>def waitpid(pid <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><p class="api-muted">委托给: <code>emo.os_waitpid</code> — <code>emo.os_waitpid(pid)</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>pid</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+const result = os.waitpid(1)</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L84" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">os.waitpid(gone)</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L51" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">const w = os.waitpid(pid)</code></pre></details></article><article class="api-card api-entry" id="fn-os-waitpid-nohang" data-search="os.waitpid_nohang waitpid_nohang (r, (int64, int64)) the polling half of waitpid: the caller keeps going when no child
+has exited yet, the way a shell polls its background jobs without
+parking on them. a child that has exited answers (pid, the same raw
+status word waitpid carries); children but none exited yet answers
+(0, 0); a pid that is nobody&#x27;s child refuses, the same errno reason
+on every target. pid int64"><div class="api-card-head"><h4>waitpid_nohang</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L71" target="_blank" rel="noopener noreferrer">L71</a></div></div><div class="api-signature"><code>def waitpid_nohang(pid <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, (<a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>))</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>The polling half of waitpid: the caller keeps going when no child
+has exited yet, the way a shell polls its background jobs without
+parking on them. A child that has exited answers (pid, the same raw
+status word waitpid carries); children but none exited yet answers
+(0, 0); a pid that is nobody's child refuses, the same errno reason
+on every target.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, (<a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>))</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>pid</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.waitpid_nohang(1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L104" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">case os.waitpid_nohang(sleeper) {
+  (R.ok, hit) then { println(hit[0] == 0) }
+  (R.error, why) then { println(why) }
+}</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L128" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">case os.waitpid_nohang(sleeper) {
+  (R.error, why) then { println(why) }
+  (R.ok, _)     then { println(&quot;unexpected ok&quot;) }
+}</code></pre></details></article><article class="api-card api-entry" id="fn-os-wait-exited" data-search="os.wait_exited wait_exited bool the child process half of waitpid: true when the child exited through
+exit or a return from main, false when it was signaled or stopped. status int64"><div class="api-card-head"><h4>wait_exited</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L77" target="_blank" rel="noopener noreferrer">L77</a></div></div><div class="api-signature"><code>def wait_exited(status <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) <a class="type-ref" href="/zh/api/core/#type-bool">Bool</a></code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>The child process half of waitpid: true when the child exited through
+exit or a return from main, false when it was signaled or stopped.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/core/#type-bool">Bool</a></code></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>status</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+const result = os.wait_exited(1)</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L126" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">println(os.wait_exited(raw))</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L52" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">println(os.wait_exited(w[1]))</code></pre></details></article><article class="api-card api-entry" id="fn-os-wait-exit-code" data-search="os.wait_exit_code wait_exit_code int64 the exit status, valid only when wait_exited(status) is true. status int64"><div class="api-card-head"><h4>wait_exit_code</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L82" target="_blank" rel="noopener noreferrer">L82</a></div></div><div class="api-signature"><code>def wait_exit_code(status <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>The exit status, valid only when wait_exited(status) is true.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>status</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+const result = os.wait_exit_code(1)</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L127" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">println(os.wait_exit_code(raw).to_string())</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L53" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">println(os.wait_exit_code(w[1]).to_string())</code></pre></details></article><article class="api-card api-entry" id="fn-os-wait-signaled" data-search="os.wait_signaled wait_signaled bool status int64"><div class="api-card-head"><h4>wait_signaled</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L86" target="_blank" rel="noopener noreferrer">L86</a></div></div><div class="api-signature"><code>def wait_signaled(status <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) <a class="type-ref" href="/zh/api/core/#type-bool">Bool</a></code></div><p class="api-muted">实现摘要: <code>return (status &amp; 127) != 0</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/core/#type-bool">Bool</a></code></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>status</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+const result = os.wait_signaled(1)</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (1)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L76" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">println(os.wait_signaled(killed))</code></pre></details></article><article class="api-card api-entry" id="fn-os-wait-signal" data-search="os.wait_signal wait_signal int64 the terminating signal number, valid only when wait_signaled(status) is true. status int64"><div class="api-card-head"><h4>wait_signal</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L91" target="_blank" rel="noopener noreferrer">L91</a></div></div><div class="api-signature"><code>def wait_signal(status <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>The terminating signal number, valid only when wait_signaled(status) is true.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>status</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+const result = os.wait_signal(1)</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (1)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L77" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">println(os.wait_signal(killed).to_string())</code></pre></details></article><article class="api-card api-entry" id="fn-os-wait-stopped" data-search="os.wait_stopped wait_stopped bool status int64"><div class="api-card-head"><h4>wait_stopped</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L95" target="_blank" rel="noopener noreferrer">L95</a></div></div><div class="api-signature"><code>def wait_stopped(status <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) <a class="type-ref" href="/zh/api/core/#type-bool">Bool</a></code></div><p class="api-muted">实现摘要: <code>return (status &amp; 127) == 127</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/core/#type-bool">Bool</a></code></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>status</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+const result = os.wait_stopped(1)</code></pre></div></article><article class="api-card api-entry" id="fn-os-wait-stop-signal" data-search="os.wait_stop_signal wait_stop_signal int64 the stopping signal number, valid only when wait_stopped(status) is true. status int64"><div class="api-card-head"><h4>wait_stop_signal</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L100" target="_blank" rel="noopener noreferrer">L100</a></div></div><div class="api-signature"><code>def wait_stop_signal(status <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>The stopping signal number, valid only when wait_stopped(status) is true.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>status</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+const result = os.wait_stop_signal(1)</code></pre></div></article><article class="api-card api-entry" id="fn-os-kill" data-search="os.kill kill (r, int64) sends sig to pid — a process id, or its negative for the whole process
+group with that id, the discipline a supervisor lives by: one call
+ends a group. the sig_* constants above are the numbers. an
+out-of-range signal refuses ahead of the call, the same fixed reason
+on every target. pid int64 sig int64"><div class="api-card-head"><h4>kill</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L109" target="_blank" rel="noopener noreferrer">L109</a></div></div><div class="api-signature"><code>def kill(pid <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>, sig <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>Sends sig to pid — a process id, or its negative for the whole process
+group with that id, the discipline a supervisor lives by: one call
+ends a group. The sig_* constants above are the numbers. An
+out-of-range signal refuses ahead of the call, the same fixed reason
+on every target.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>pid</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>sig</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.kill(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L78" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">case os.kill(os.getpid(), 99) {
+  (R.error, why) then { println(why) }
+  (R.ok, _)     then { println(&quot;unexpected ok&quot;) }
+}</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L85" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">case os.kill(gone, os.sig_term) {
+  (R.error, why) then { println(why) }
+  (R.ok, _)     then { println(&quot;unexpected ok&quot;) }
+}</code></pre></details></article><article class="api-card api-entry" id="fn-os-setpgid" data-search="os.setpgid setpgid (r, int64) moves pid into the process group pgid (pgid 0 means pid&#x27;s own). the
+fork child&#x27;s first call — its own new group, made before the exec —
+is the discipline a shell lives by: the parent can then end the
+whole group with one kill of the negative pid. pid int64 pgid int64"><div class="api-card-head"><h4>setpgid</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L117" target="_blank" rel="noopener noreferrer">L117</a></div></div><div class="api-signature"><code>def setpgid(pid <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>, pgid <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>Moves pid into the process group pgid (pgid 0 means pid's own). The
+fork child's first call — its own new group, made before the exec —
+is the discipline a shell lives by: the parent can then end the
+whole group with one kill of the negative pid.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>pid</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>pgid</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.setpgid(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L89" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">case os.setpgid(gone, gone) {
+  (R.error, why) then { println(why) }
+  (R.ok, _)     then { println(&quot;unexpected ok&quot;) }
+}</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L62" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">const (grouped, _) = os.setpgid(0, 0)</code></pre></details></article><article class="api-card api-entry" id="fn-os-tty-raw" data-search="os.tty_raw tty_raw (r, array[int64]) puts the descriptor&#x27;s terminal into raw mode and answers the state
+that was there — the words tty_restore hands back — or the errno
+reason as a value: a pipe or a regular file refuses with enotty,
+the same bytes on every target. raw means one read one byte as
+typed: no echo, no line discipline, no signal generation — the
+line editor&#x27;s own reading. the caller restores before any command
+runs, so children keep the classic cooked terminal. fd int64"><div class="api-card-head"><h4>tty_raw</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L128" target="_blank" rel="noopener noreferrer">L128</a></div></div><div class="api-signature"><code>def tty_raw(fd <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-array">Array</a>[<a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>])</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>Puts the descriptor's terminal into raw mode and answers the state
+that was there — the words tty_restore hands back — or the errno
+reason as a value: a pipe or a regular file refuses with ENOTTY,
+the same bytes on every target. Raw means one read one byte as
+typed: no echo, no line discipline, no signal generation — the
+line editor's own reading. The caller restores before any command
+runs, so children keep the classic cooked terminal.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-array">Array</a>[<a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>])</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>fd</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.tty_raw(1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (1)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L135" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">case os.tty_raw(tty_read.fd()) {
+  (R.error, why) then { println(why) }
+  (R.ok, _)        then { println(&quot;unexpected ok&quot;) }
+}</code></pre></details></article><article class="api-card api-entry" id="fn-os-tty-restore" data-search="os.tty_restore tty_restore (r, int64) hands the terminal its saved words back. the blob answers to the
+same runtime that made it — an opaque round trip, its words never
+read outside the pair — and a foreign descriptor refuses with the
+errno reason as a value. fd int64 saved array[int64]"><div class="api-card-head"><h4>tty_restore</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L136" target="_blank" rel="noopener noreferrer">L136</a></div></div><div class="api-signature"><code>def tty_restore(fd <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>, saved <a class="type-ref" href="/zh/api/core/#type-array">Array</a>[<a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>]) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>Hands the terminal its saved words back. The blob answers to the
+same runtime that made it — an opaque round trip, its words never
+read outside the pair — and a foreign descriptor refuses with the
+errno reason as a value.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>fd</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>saved</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-array">Array</a>[<a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>]</code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.tty_restore(1, [1]) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (1)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L139" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">case os.tty_restore(tty_read.fd(), [0, 0, 0]) {
+  (R.error, why) then { println(why) }
+  (R.ok, _)      then { println(&quot;unexpected ok&quot;) }
+}</code></pre></details></article><article class="api-card api-entry" id="fn-os-pipe" data-search="os.pipe pipe (r, (os.file, os.file))"><div class="api-card-head"><h4>pipe</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L140" target="_blank" rel="noopener noreferrer">L140</a></div></div><div class="api-signature"><code>def pipe() (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, (<a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a>, <a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a>))</code></div><p class="api-muted">实现摘要: <code>case</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, (<a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a>, <a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a>))</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><p class="api-muted">无参数。</p><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.pipe() {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L40" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">const (R.ok, p) = os.pipe()</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L56" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">const (R.ok, (pg_read, pg_write)) = os.pipe()</code></pre></details></article><article class="api-card api-entry" id="fn-os-execv" data-search="os.execv execv void replaces the calling process. argv[0] is conventionally the program
+name again; the list must end where the arguments end. on success this
+call never returns — the process is gone — and on failure it returns,
+the fork child&#x27;s cue to `_exit` (a raise here would run the parent&#x27;s
+cleanup a second time). path string argv array[string]"><div class="api-card-head"><h4>execv</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L152" target="_blank" rel="noopener noreferrer">L152</a></div></div><div class="api-signature"><code>def execv(path <a class="type-ref" href="/zh/api/core/#type-string">String</a>, argv <a class="type-ref" href="/zh/api/core/#type-array">Array</a>[<a class="type-ref" href="/zh/api/core/#type-string">String</a>])</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>Replaces the calling process. argv[0] is conventionally the program
+name again; the list must end where the arguments end. On success this
+call never returns — the process is gone — and on failure it returns,
+the fork child's cue to <a class="doc-ref" href="/zh/api/os/#fn-os-exit"><code>_exit</code></a> (a raise here would run the parent's
+cleanup a second time).</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/core/#type-void">Void</a></code></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>path</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>argv</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-array">Array</a>[<a class="type-ref" href="/zh/api/core/#type-string">String</a>]</code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+os.execv(&quot;data.txt&quot;, [&quot;hello&quot;])</code></pre></div></article><article class="api-card api-entry" id="fn-os-execvp" data-search="os.execvp execvp (r, int64) replaces the calling process with `file`, searched through the path
+environment variable the way the shell&#x27;s own lookup is (a file name
+with a slash in it is used as-is). argv[0] is conventionally the
+program name again; the list must end where the arguments end. on
+success this call never returns — the process is gone. on failure
+it answers the errno reason, the same text on every target
+(`os: execvp: no such file or directory` for a name the path does
+not carry, `os: execvp: permission denied` for one it cannot run) —
+the fork child&#x27;s cue to `_exit` (a raise here would run the
+parent&#x27;s cleanup a second time). file string argv array[string]"><div class="api-card-head"><h4>execvp</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L166" target="_blank" rel="noopener noreferrer">L166</a></div></div><div class="api-signature"><code>def execvp(file <a class="type-ref" href="/zh/api/core/#type-string">String</a>, argv <a class="type-ref" href="/zh/api/core/#type-array">Array</a>[<a class="type-ref" href="/zh/api/core/#type-string">String</a>]) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>Replaces the calling process with <a class="doc-ref" href="/zh/api/os/#fn-os-file"><code>file</code></a>, searched through the PATH
+environment variable the way the shell's own lookup is (a file name
+with a slash in it is used as-is). argv[0] is conventionally the
+program name again; the list must end where the arguments end. On
+success this call never returns — the process is gone. On failure
+it answers the errno reason, the same text on every target
+(<code>os: execvp: No such file or directory</code> for a name the PATH does
+not carry, <code>os: execvp: Permission denied</code> for one it cannot run) —
+the fork child's cue to <a class="doc-ref" href="/zh/api/os/#fn-os-exit"><code>_exit</code></a> (a raise here would run the
+parent's cleanup a second time).</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>file</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>argv</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-array">Array</a>[<a class="type-ref" href="/zh/api/core/#type-string">String</a>]</code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.execvp(&quot;data.txt&quot;, [&quot;hello&quot;]) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-os-dup2" data-search="os.dup2 dup2 (r, int64) copies old_fd onto new_fd, closing new_fd first if it was open — the
+plumbing a shell uses to point a child&#x27;s stdin or stdout at a pipe
+end or a file before the exec. old_fd int64 new_fd int64"><div class="api-card-head"><h4>dup2</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L173" target="_blank" rel="noopener noreferrer">L173</a></div></div><div class="api-signature"><code>def dup2(old_fd <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>, new_fd <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>Copies old_fd onto new_fd, closing new_fd first if it was open — the
+plumbing a shell uses to point a child's stdin or stdout at a pipe
+end or a file before the exec.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>old_fd</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>new_fd</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.dup2(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-os-isatty" data-search="os.isatty isatty bool whether fd is attached to a terminal. fd int64"><div class="api-card-head"><h4>isatty</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L178" target="_blank" rel="noopener noreferrer">L178</a></div></div><div class="api-signature"><code>def isatty(fd <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) <a class="type-ref" href="/zh/api/core/#type-bool">Bool</a></code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>Whether fd is attached to a terminal.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/core/#type-bool">Bool</a></code></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>fd</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+const result = os.isatty(1)</code></pre></div></article><article class="api-card api-entry" id="fn-os-argv" data-search="os.argv argv array[string] the process&#x27;s own argument vector, argv[0] the name the process was
+started with."><div class="api-card-head"><h4>argv</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L184" target="_blank" rel="noopener noreferrer">L184</a></div></div><div class="api-signature"><code>def argv() <a class="type-ref" href="/zh/api/core/#type-array">Array</a>[<a class="type-ref" href="/zh/api/core/#type-string">String</a>]</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>The process's own argument vector, argv[0] the name the process was
+started with.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/core/#type-array">Array</a>[<a class="type-ref" href="/zh/api/core/#type-string">String</a>]</code></div><p class="api-muted">无参数。</p><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+const result = os.argv()</code></pre></div></article><article class="api-card api-entry" id="fn-os-getenv" data-search="os.getenv getenv (r, string) the environment: unset is a value like every other data-driven
+failure — (r.error, `os: getenv name: is not set`). name string"><div class="api-card-head"><h4>getenv</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L190" target="_blank" rel="noopener noreferrer">L190</a></div></div><div class="api-signature"><code>def getenv(name <a class="type-ref" href="/zh/api/core/#type-string">String</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-string">String</a>)</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>The environment: unset is a value like every other data-driven
+failure — (R.error, <code>os: getenv NAME: is not set</code>).</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-string">String</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>name</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.getenv(&quot;hello&quot;) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/dotenv_demo/main.emo#L13" target="_blank" rel="noopener noreferrer">examples/dotenv_demo/main.emo</a> · dotenv_demo</div><pre><code class="language-emo">case os.getenv(name) {
+  (R.ok, value) then { return value }
+  (R.error, _)   then { return &quot;&lt;unset&gt;&quot; }
+}</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/wayland_paint/main.emo#L144" target="_blank" rel="noopener noreferrer">examples/wayland_paint/main.emo</a> · wayland_paint</div><pre><code class="language-emo">case os.getenv(&quot;XDG_RUNTIME_DIR&quot;) {
+  (R.error, why) then { return (R.error, &quot;paint: &quot; + why) }
+  (R.ok, dir) then {
+    case os.getenv(&quot;WAYLAND_DISPLAY&quot;) {
+      (R.error, _) then { return (R.ok, dir + &quot;/wayland-0&quot;) }
+      (R.ok, display) then { return (R.ok, dir + &quot;/&quot; + display) }
+    }
+  }
+}</code></pre></details></article><article class="api-card api-entry" id="fn-os-setenv" data-search="os.setenv setenv (r, int64) sets or replaces name in this process&#x27;s environment; the fork child
+inherits it across the exec. name string value string"><div class="api-card-head"><h4>setenv</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L196" target="_blank" rel="noopener noreferrer">L196</a></div></div><div class="api-signature"><code>def setenv(name <a class="type-ref" href="/zh/api/core/#type-string">String</a>, value <a class="type-ref" href="/zh/api/core/#type-string">String</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>Sets or replaces name in this process's environment; the fork child
+inherits it across the exec.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>name</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>value</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.setenv(&quot;hello&quot;, &quot;hello&quot;) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (1)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/dotenv_demo/main.emo#L76" target="_blank" rel="noopener noreferrer">examples/dotenv_demo/main.emo</a> · dotenv_demo</div><pre><code class="language-emo">// `from-process` through loading, and overload is the way to replace it.
+os.setenv(&quot;DOTENV_DEMO_KEEP&quot;, &quot;from-process&quot;)</code></pre></details></article><article class="api-card api-entry" id="fn-os-unsetenv" data-search="os.unsetenv unsetenv (r, int64) name string"><div class="api-card-head"><h4>unsetenv</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L200" target="_blank" rel="noopener noreferrer">L200</a></div></div><div class="api-signature"><code>def unsetenv(name <a class="type-ref" href="/zh/api/core/#type-string">String</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><p class="api-muted">委托给: <code>emo.os_unsetenv</code> — <code>emo.os_unsetenv(name)</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>name</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.unsetenv(&quot;hello&quot;) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/dotenv_demo/main.emo#L61" target="_blank" rel="noopener noreferrer">examples/dotenv_demo/main.emo</a> · dotenv_demo</div><pre><code class="language-emo">os.unsetenv(&quot;DOTENV_DEMO_MODE&quot;)</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/dotenv_demo/main.emo#L62" target="_blank" rel="noopener noreferrer">examples/dotenv_demo/main.emo</a> · dotenv_demo</div><pre><code class="language-emo">os.unsetenv(&quot;DOTENV_DEMO_KEEP&quot;)</code></pre></details></article><article class="api-card api-entry" id="fn-os-signal-ignore" data-search="os.signal_ignore signal_ignore (r, int64) the discipline a shell lives by: ignore a signal in the shell&#x27;s own
+process, restore the default in the fork child before the exec. a
+disposition of ignored survives the exec — that is why the child
+undoes it — a handler&#x27;s does not. sig int64"><div class="api-card-head"><h4>signal_ignore</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L208" target="_blank" rel="noopener noreferrer">L208</a></div></div><div class="api-signature"><code>def signal_ignore(sig <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>The discipline a shell lives by: ignore a signal in the shell's own
+process, restore the default in the fork child before the exec. A
+disposition of ignored survives the exec — that is why the child
+undoes it — a handler's does not.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>sig</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.signal_ignore(1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-os-signal-default" data-search="os.signal_default signal_default (r, int64) sig int64"><div class="api-card-head"><h4>signal_default</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L212" target="_blank" rel="noopener noreferrer">L212</a></div></div><div class="api-signature"><code>def signal_default(sig <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><p class="api-muted">委托给: <code>emo.os_signal_default</code> — <code>emo.os_signal_default(sig)</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>sig</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.signal_default(1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-os-exit" data-search="os._exit _exit void exits immediately without unwinding — the fork child&#x27;s way out. ordinary
+cleanup such as flush handlers does not run, which is exactly what makes
+a forked child safe: it cannot run its parent&#x27;s cleanup a second time. status int64"><div class="api-card-head"><h4>_exit</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L219" target="_blank" rel="noopener noreferrer">L219</a></div></div><div class="api-signature"><code>def _exit(status <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>Exits immediately without unwinding — the fork child's way out. Ordinary
+cleanup such as flush handlers does not run, which is exactly what makes
+a forked child safe: it cannot run its parent's cleanup a second time.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/core/#type-void">Void</a></code></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>status</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+os._exit(1)</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L46" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">os._exit(7)</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L67" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">os._exit(0)</code></pre></details></article><article class="api-card api-entry" id="fn-os-file" data-search="os.file file os.file wraps a descriptor the program already holds — an inherited number,
+or one a raw call answered. fd int64"><div class="api-card-head"><h4>file</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L279" target="_blank" rel="noopener noreferrer">L279</a></div></div><div class="api-signature"><code>def file(fd <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) <a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a></code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>Wraps a descriptor the program already holds — an inherited number,
+or one a raw call answered.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a></code></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>fd</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+const result = os.file(1)</code></pre></div></article><article class="api-card api-entry" id="fn-os-stdin" data-search="os.stdin stdin os.file"><div class="api-card-head"><h4>stdin</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L283" target="_blank" rel="noopener noreferrer">L283</a></div></div><div class="api-signature"><code>def stdin() <a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a></code></div><p class="api-muted">委托给: <a href="/zh/api/os/#fn-os-file"><code>file</code></a> — <code>file(0)</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a></code></div><p class="api-muted">无参数。</p><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+const result = os.stdin()</code></pre></div></article><article class="api-card api-entry" id="fn-os-stdout" data-search="os.stdout stdout os.file"><div class="api-card-head"><h4>stdout</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L287" target="_blank" rel="noopener noreferrer">L287</a></div></div><div class="api-signature"><code>def stdout() <a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a></code></div><p class="api-muted">委托给: <a href="/zh/api/os/#fn-os-file"><code>file</code></a> — <code>file(1)</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a></code></div><p class="api-muted">无参数。</p><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+const result = os.stdout()</code></pre></div></article><article class="api-card api-entry" id="fn-os-stderr" data-search="os.stderr stderr os.file"><div class="api-card-head"><h4>stderr</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L291" target="_blank" rel="noopener noreferrer">L291</a></div></div><div class="api-signature"><code>def stderr() <a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a></code></div><p class="api-muted">委托给: <a href="/zh/api/os/#fn-os-file"><code>file</code></a> — <code>file(2)</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a></code></div><p class="api-muted">无参数。</p><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+const result = os.stderr()</code></pre></div></article><article class="api-card api-entry" id="fn-os-open-read" data-search="os.open_read open_read (r, os.file) path string"><div class="api-card-head"><h4>open_read</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L295" target="_blank" rel="noopener noreferrer">L295</a></div></div><div class="api-signature"><code>def open_read(path <a class="type-ref" href="/zh/api/core/#type-string">String</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a>)</code></div><p class="api-muted">实现摘要: <code>case</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>path</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.open_read(&quot;data.txt&quot;) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L151" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">case os.open_read(&quot;os-demo-missing.tmp&quot;) {
+  (R.error, why) then { println(why) }
+  (R.ok, f)      then {
+    f.close()
+    println(&quot;unexpected ok&quot;)
+  }
+}</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/bufio_demo/main.emo#L89" target="_blank" rel="noopener noreferrer">examples/bufio_demo/main.emo</a> · bufio_demo</div><pre><code class="language-emo">const (R.ok, rf) = os.open_read(path)</code></pre></details></article><article class="api-card api-entry" id="fn-os-open-write" data-search="os.open_write open_write (r, os.file) path string"><div class="api-card-head"><h4>open_write</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L302" target="_blank" rel="noopener noreferrer">L302</a></div></div><div class="api-signature"><code>def open_write(path <a class="type-ref" href="/zh/api/core/#type-string">String</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a>)</code></div><p class="api-muted">实现摘要: <code>case</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>path</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.open_write(&quot;data.txt&quot;) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L11" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">const (R.ok, out) = os.open_write(path)</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/bufio_demo/main.emo#L75" target="_blank" rel="noopener noreferrer">examples/bufio_demo/main.emo</a> · bufio_demo</div><pre><code class="language-emo">const (R.ok, file) = os.open_write(path)</code></pre></details></article><article class="api-card api-entry" id="fn-os-open-append" data-search="os.open_append open_append (r, os.file) path string"><div class="api-card-head"><h4>open_append</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L309" target="_blank" rel="noopener noreferrer">L309</a></div></div><div class="api-signature"><code>def open_append(path <a class="type-ref" href="/zh/api/core/#type-string">String</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a>)</code></div><p class="api-muted">实现摘要: <code>case</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>path</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.open_append(&quot;data.txt&quot;) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-os-read" data-search="os.read read (r, string) reads up to n bytes; the empty string means end of file. fd int64 n int64"><div class="api-card-head"><h4>read</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L317" target="_blank" rel="noopener noreferrer">L317</a></div></div><div class="api-signature"><code>def read(fd <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>, n <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-string">String</a>)</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>Reads up to n bytes; the empty string means end of file.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-string">String</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>fd</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>n</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.read(1, 1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_fs_demo/main.emo#L33" target="_blank" rel="noopener noreferrer">examples/os_fs_demo/main.emo</a> · os_fs_demo</div><pre><code class="language-emo">case os.read(999, 5) {
+  (R.error, why) then { println(why) }
+  (R.ok, _)      then { println(&quot;unexpected ok&quot;) }
+}</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/wayland_paint/main.emo#L101" target="_blank" rel="noopener noreferrer">examples/wayland_paint/main.emo</a> · wayland_paint</div><pre><code class="language-emo">case os.read(fd, size) {
+  (R.error, why) then { println(&quot;input: keymap read &quot; + why) }
+  (R.ok, body) then {
+    const head = slice2(body.to_bytes(), 0, 10)
+    const want = &quot;xkb_keymap&quot;.to_bytes()
+    if bytes_equal2(head, want) {
+      println(&quot;input: keymap xkb_v1 &quot; + size.to_string() + &quot; bytes ok&quot;)
+    } else {
+      println(&quot;input: keymap xkb_v1 &quot; + size.to_string() + &quot; bytes unexpected&quot;)
+    }
+  }
+}</code></pre></details></article><article class="api-card api-entry" id="fn-os-write" data-search="os.write write (r, int64) fd int64 data string"><div class="api-card-head"><h4>write</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L321" target="_blank" rel="noopener noreferrer">L321</a></div></div><div class="api-signature"><code>def write(fd <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>, data <a class="type-ref" href="/zh/api/core/#type-string">String</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><p class="api-muted">委托给: <code>emo.os_write</code> — <code>emo.os_write(fd, data)</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>fd</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>data</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.write(1, &quot;hello&quot;) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-os-close" data-search="os.close close (r, int64) fd int64"><div class="api-card-head"><h4>close</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L325" target="_blank" rel="noopener noreferrer">L325</a></div></div><div class="api-signature"><code>def close(fd <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><p class="api-muted">委托给: <code>emo.os_close</code> — <code>emo.os_close(fd)</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>fd</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.close(1) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div></article><article class="api-card api-entry" id="fn-os-list-dir" data-search="os.list_dir list_dir (r, array[string]) the entry names of a directory, byte-order sorted, excluding &quot;.&quot; and &quot;..&quot;. path string"><div class="api-card-head"><h4>list_dir</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L330" target="_blank" rel="noopener noreferrer">L330</a></div></div><div class="api-signature"><code>def list_dir(path <a class="type-ref" href="/zh/api/core/#type-string">String</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-array">Array</a>[<a class="type-ref" href="/zh/api/core/#type-string">String</a>])</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>The entry names of a directory, byte-order sorted, excluding "." and "..".</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-array">Array</a>[<a class="type-ref" href="/zh/api/core/#type-string">String</a>])</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>path</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.list_dir(&quot;data.txt&quot;) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L158" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">case os.list_dir(&quot;os-demo-missing.d&quot;) {
+  (R.error, why) then { println(why) }
+  (R.ok, _)      then { println(&quot;unexpected ok&quot;) }
+}</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_fs_demo/main.emo#L29" target="_blank" rel="noopener noreferrer">examples/os_fs_demo/main.emo</a> · os_fs_demo</div><pre><code class="language-emo">// that was never open each come back as (R.error, reason).
+case os.list_dir(dir) {
+  (R.error, why) then { println(why) }
+  (R.ok, _)       then { println(&quot;unexpected ok&quot;) }
+}</code></pre></details></article><article class="api-card api-entry" id="fn-os-mkdir" data-search="os.mkdir mkdir (r, int64) path string"><div class="api-card-head"><h4>mkdir</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L334" target="_blank" rel="noopener noreferrer">L334</a></div></div><div class="api-signature"><code>def mkdir(path <a class="type-ref" href="/zh/api/core/#type-string">String</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><p class="api-muted">委托给: <code>emo.os_mkdir</code> — <code>emo.os_mkdir(path)</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>path</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.mkdir(&quot;data.txt&quot;) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L23" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">os.mkdir(dir)</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/dotenv_demo/main.emo#L67" target="_blank" rel="noopener noreferrer">examples/dotenv_demo/main.emo</a> · dotenv_demo</div><pre><code class="language-emo">os.mkdir(work)</code></pre></details></article><article class="api-card api-entry" id="fn-os-rmdir" data-search="os.rmdir rmdir (r, int64) path string"><div class="api-card-head"><h4>rmdir</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L338" target="_blank" rel="noopener noreferrer">L338</a></div></div><div class="api-signature"><code>def rmdir(path <a class="type-ref" href="/zh/api/core/#type-string">String</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><p class="api-muted">委托给: <code>emo.os_rmdir</code> — <code>emo.os_rmdir(path)</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>path</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.rmdir(&quot;data.txt&quot;) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L37" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">os.rmdir(dir)</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/dotenv_demo/main.emo#L146" target="_blank" rel="noopener noreferrer">examples/dotenv_demo/main.emo</a> · dotenv_demo</div><pre><code class="language-emo">os.rmdir(work)</code></pre></details></article><article class="api-card api-entry" id="fn-os-unlink" data-search="os.unlink unlink (r, int64) path string"><div class="api-card-head"><h4>unlink</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L342" target="_blank" rel="noopener noreferrer">L342</a></div></div><div class="api-signature"><code>def unlink(path <a class="type-ref" href="/zh/api/core/#type-string">String</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><p class="api-muted">委托给: <code>emo.os_unlink</code> — <code>emo.os_unlink(path)</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>path</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.unlink(&quot;data.txt&quot;) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/bufio_demo/main.emo#L112" target="_blank" rel="noopener noreferrer">examples/bufio_demo/main.emo</a> · bufio_demo</div><pre><code class="language-emo">os.unlink(path)</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/wayland_handshake/main.emo#L255" target="_blank" rel="noopener noreferrer">examples/wayland_handshake/main.emo</a> · wayland_handshake</div><pre><code class="language-emo">os.unlink(sock)</code></pre></details></article><article class="api-card api-entry" id="fn-os-rename" data-search="os.rename rename (r, int64) old_path string new_path string"><div class="api-card-head"><h4>rename</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L346" target="_blank" rel="noopener noreferrer">L346</a></div></div><div class="api-signature"><code>def rename(old_path <a class="type-ref" href="/zh/api/core/#type-string">String</a>, new_path <a class="type-ref" href="/zh/api/core/#type-string">String</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><p class="api-muted">委托给: <code>emo.os_rename</code> — <code>emo.os_rename(old_path, new_path)</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>old_path</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr><tr><td><code>new_path</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.rename(&quot;data.txt&quot;, &quot;data.txt&quot;) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (1)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L33" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">os.rename(dir + &quot;/a.txt&quot;, dir + &quot;/r.txt&quot;)</code></pre></details></article><article class="api-card api-entry" id="fn-os-getcwd" data-search="os.getcwd getcwd string"><div class="api-card-head"><h4>getcwd</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L350" target="_blank" rel="noopener noreferrer">L350</a></div></div><div class="api-signature"><code>def getcwd() <a class="type-ref" href="/zh/api/core/#type-string">String</a></code></div><p class="api-muted">委托给: <code>emo.os_getcwd</code> — <code>emo.os_getcwd()</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></div><p class="api-muted">无参数。</p><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+const result = os.getcwd()</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/dotenv_demo/main.emo#L65" target="_blank" rel="noopener noreferrer">examples/dotenv_demo/main.emo</a> · dotenv_demo</div><pre><code class="language-emo">const origin = os.getcwd()</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/os_demo/main.emo#L148" target="_blank" rel="noopener noreferrer">examples/os_demo/main.emo</a> · os_demo</div><pre><code class="language-emo">println(os.getcwd().length() &gt; 0)</code></pre></details></article><article class="api-card api-entry" id="fn-os-chdir" data-search="os.chdir chdir (r, int64) path string"><div class="api-card-head"><h4>chdir</h4><div><div class="api-badges"><span class="badge ">函数</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L354" target="_blank" rel="noopener noreferrer">L354</a></div></div><div class="api-signature"><code>def chdir(path <a class="type-ref" href="/zh/api/core/#type-string">String</a>) (<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><p class="api-muted">委托给: <code>emo.os_chdir</code> — <code>emo.os_chdir(path)</code></p><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code">(<a class="type-ref" href="/zh/api/core/#type-r">R</a>, <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code><span class="api-return-note">成功返回 <code>(R.ok, value)</code>，失败返回 <code>(R.error, reason)</code>（<code>reason</code> 是 <code>String</code>）。用 <code>case</code> 同时匹配两个分支。</span></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>path</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+case os.chdir(&quot;data.txt&quot;) {
+  (R.ok, value) then { println(value) }
+  (R.error, reason) then { println(reason) }
+}</code></pre></div><details class="real-examples"><summary>仓库中的真实调用示例 (2)</summary><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/dotenv_demo/main.emo#L68" target="_blank" rel="noopener noreferrer">examples/dotenv_demo/main.emo</a> · dotenv_demo</div><pre><code class="language-emo">os.chdir(work)</code></pre><div class="ex-source"><a href="https://github.com/emo-lang/emo/blob/develop/examples/dotenv_demo/main.emo#L136" target="_blank" rel="noopener noreferrer">examples/dotenv_demo/main.emo</a> · dotenv_demo</div><pre><code class="language-emo">os.chdir(&quot;..&quot;)</code></pre></details></article></section><section class="api-kind-group" id="sec-os-structs-group"><h3 id="sec-os-structs">Structs（结构体） (1)</h3><div class="api-type-block"><article class="api-card api-entry" id="type-os-file" data-search="os.file file struct an open descriptor as a stream: open_read, open_write, open_append,
+and both ends of pipe answer one, and stdin, stdout, and stderr are
+the process&#x27;s own three. a file is unbuffered — every read and
+write crosses to the kernel — and satisfies io.reader and io.writer
+by shape, so bufio.reader and bufio.writer take it unchanged. fd int64"><div class="api-card-head"><h4><code>File</code></h4><div><div class="api-badges"><span class="badge badge-struct">struct</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L228" target="_blank" rel="noopener noreferrer">L228</a></div></div><div class="api-signature"><code>struct os.File</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>An open descriptor as a stream: open_read, open_write, open_append,
+and both ends of pipe answer one, and stdin, stdout, and stderr are
+the process's own three. A File is unbuffered — every read and
+write crosses to the kernel — and satisfies io.Reader and io.Writer
+by shape, so bufio.reader and bufio.writer take it unchanged.</p></div><p class="api-muted">不可变值类型：构造后字段不能赋值，相等按结构比较，转换方法返回新值。</p><div class="api-usage-title">字段</div><table class="api-table"><thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead><tbody><tr id="field-os-file-fd"><td><code>fd</code> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L230" target="_blank" rel="noopener noreferrer">L230</a></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-subtle-block"><div class="api-usage-title">构造器</div><div class="api-signature"><code>os.File.new(fd <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>)</code></div><div class="api-return"><span class="ret-label">返回值类型</span><code><a class="type-ref" href="/zh/api/os/#type-os-file">os.File</a></code></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>fd</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">import &quot;os&quot;
+
+const value = os.File.new(fd: 1)
+
+// Calling a method:
+const result = value.fd()</code></pre></div></div><div class="api-providers"><strong>返回此类型的函数与方法:</strong> <a href="#fn-os-pipe">os.pipe</a> <a href="#fn-os-file">os.file</a> <a href="#fn-os-stdin">os.stdin</a> <a href="#fn-os-stdout">os.stdout</a> <a href="#fn-os-stderr">os.stderr</a> <a href="#fn-os-open-read">os.open_read</a> <a href="#fn-os-open-write">os.open_write</a> <a href="#fn-os-open-append">os.open_append</a></div></article><div class="api-methods-heading">方法 · File (4)</div><article class="api-card api-entry" id="method-os-file-fd" data-search="os.file.fd fd file int64 the underlying descriptor, for the raw calls and the descriptor
+plumbing (dup2, isatty, tty_raw) that take a number."><div class="api-card-head"><h4><span class="owner-name">File.</span>fd</h4><div><div class="api-badges"><span class="badge ">方法</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L235" target="_blank" rel="noopener noreferrer">L235</a></div></div><div class="api-signature"><code>def fd() <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>The underlying descriptor, for the raw calls and the descriptor
+plumbing (dup2, isatty, tty_raw) that take a number.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></div><p class="api-muted">无参数。</p><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">// recv: os.File
+const result = recv.fd()</code></pre></div></article><article class="api-card api-entry" id="method-os-file-read" data-search="os.file.read read file string up to n bytes; the empty string at end of stream. the body calls
+the runtime door directly: a bare `read` here would name this
+method, not the module&#x27;s own read. n int64"><div class="api-card-head"><h4><span class="owner-name">File.</span>read</h4><div><div class="api-badges"><span class="badge ">方法</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L242" target="_blank" rel="noopener noreferrer">L242</a></div></div><div class="api-signature"><code>def read(n <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a>) <a class="type-ref" href="/zh/api/core/#type-string">String</a></code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>Up to n bytes; the empty string at end of stream. The body calls
+the runtime door directly: a bare <a class="doc-ref" href="/zh/api/os/#fn-os-read"><code>read</code></a> here would name this
+method, not the module's own read.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>n</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">// recv: os.File
+const result = recv.read(1)</code></pre></div></article><article class="api-card api-entry" id="method-os-file-write" data-search="os.file.write write file int64 every byte or a raise: a short kernel write is the rest written
+in turn, so the count is always data&#x27;s full length. data string"><div class="api-card-head"><h4><span class="owner-name">File.</span>write</h4><div><div class="api-badges"><span class="badge ">方法</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L251" target="_blank" rel="noopener noreferrer">L251</a></div></div><div class="api-signature"><code>def write(data <a class="type-ref" href="/zh/api/core/#type-string">String</a>) <a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>Every byte or a raise: a short kernel write is the rest written
+in turn, so the count is always data's full length.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></div><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td><code>data</code></td><td><code><a class="type-ref" href="/zh/api/core/#type-string">String</a></code></td><td><span class="api-muted">—</span></td></tr></tbody></table><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">// recv: os.File
+const result = recv.write(&quot;hello&quot;)</code></pre></div></article><article class="api-card api-entry" id="method-os-file-close" data-search="os.file.close close file void closes the descriptor; closing one already closed raises the
+errno reason, like every other file failure."><div class="api-card-head"><h4><span class="owner-name">File.</span>close</h4><div><div class="api-badges"><span class="badge ">方法</span></div> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L269" target="_blank" rel="noopener noreferrer">L269</a></div></div><div class="api-signature"><code>def close()</code></div><div class="api-doc-prose"><span class="badge badge-note">源码注释（英文）</span> <p>Closes the descriptor; closing one already closed raises the
+errno reason, like every other File failure.</p></div><div class="api-return"><span class="ret-label">返回值类型</span><code class="type-code"><a class="type-ref" href="/zh/api/core/#type-void">Void</a></code></div><p class="api-muted">无参数。</p><div class="api-usage"><div class="api-usage-title">用法示例</div><pre><code class="language-emo">// recv: os.File
+recv.close()</code></pre></div></article></div></section><section class="api-kind-group" id="sec-os-constants-group"><h3 id="sec-os-constants">常量 (6)</h3><table class="api-table"><thead><tr><th>参数名</th><th>类型</th><th>初始值</th><th>说明</th></tr></thead><tbody><tr class="api-entry" id="const-os-sig-hup" data-search="os.sig_hup int64 1 the signal numbers a shell and its children live by. the classic
+unix set, stable across the mac and the linux kernels — the same
+numbers the wait_* decoders answer and signal_ignore / signal_default
+take."><td><code>sig_hup</code> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L36" target="_blank" rel="noopener noreferrer">L36</a></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><code>1</code></td><td>The signal numbers a shell and its children live by. The classic
+Unix set, stable across the mac and the Linux kernels — the same
+numbers the wait_* decoders answer and signal_ignore / signal_default
+take.</td></tr><tr class="api-entry" id="const-os-sig-int" data-search="os.sig_int int64 2"><td><code>sig_int</code> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L37" target="_blank" rel="noopener noreferrer">L37</a></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><code>2</code></td><td><span class="api-muted">—</span></td></tr><tr class="api-entry" id="const-os-sig-quit" data-search="os.sig_quit int64 3"><td><code>sig_quit</code> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L38" target="_blank" rel="noopener noreferrer">L38</a></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><code>3</code></td><td><span class="api-muted">—</span></td></tr><tr class="api-entry" id="const-os-sig-kill" data-search="os.sig_kill int64 9"><td><code>sig_kill</code> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L39" target="_blank" rel="noopener noreferrer">L39</a></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><code>9</code></td><td><span class="api-muted">—</span></td></tr><tr class="api-entry" id="const-os-sig-pipe" data-search="os.sig_pipe int64 13"><td><code>sig_pipe</code> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L40" target="_blank" rel="noopener noreferrer">L40</a></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><code>13</code></td><td><span class="api-muted">—</span></td></tr><tr class="api-entry" id="const-os-sig-term" data-search="os.sig_term int64 15"><td><code>sig_term</code> <a class="api-source-link" href="https://github.com/emo-lang/emo/blob/develop/stdlib/registry/os/0.1.0/os.emo#L41" target="_blank" rel="noopener noreferrer">L41</a></td><td><code><a class="type-ref" href="/zh/api/core/#type-int64">Int64</a></code></td><td><code>15</code></td><td><span class="api-muted">—</span></td></tr></tbody></table></section></section>
+    <footer class="page-footer">
+      <p>本页 1 个模块入口、45 个顶层函数的签名与全部类型方法、字段均由编译器提取并经 Emo_check 检查。</p>
+      <p><a href="https://github.com/emo-lang/emo/tree/develop/stdlib/registry/os/0.1.0">包源码</a> · <a href="https://github.com/emo-lang/emo">GitHub</a> · MIT License</p>
+    </footer>
+  </main>
+</div>
+<script>
+document.querySelectorAll('pre').forEach(function (pre) {
+  if (pre.classList.contains('output')) return;
+  var code = pre.querySelector('code');
+  if (!code) return;
+  var button = document.createElement('button');
+  button.className = 'copy';
+  button.type = 'button';
+  button.textContent = 'copy';
+  button.addEventListener('click', function () {
+    navigator.clipboard.writeText(code.innerText).then(function () {
+      button.textContent = 'copied';
+      setTimeout(function () { button.textContent = 'copy'; }, 1200);
+    });
+  });
+  pre.appendChild(button);
+});
+
+(function () {
+  var root = document.documentElement;
+
+  var btn = document.querySelector('.theme-toggle');
+  if (btn) {
+    var lightLabel = btn.getAttribute('data-label-light') || 'Switch to light theme';
+    var darkLabel = btn.getAttribute('data-label-dark') || 'Switch to dark theme';
+    function isDark() { return root.getAttribute('data-theme') === 'dark'; }
+    function label() {
+      var next = isDark() ? lightLabel : darkLabel;
+      btn.setAttribute('aria-label', next);
+      btn.title = next;
+    }
+    btn.addEventListener('click', function () {
+      if (isDark()) {
+        root.removeAttribute('data-theme');
+        try { localStorage.setItem('emo-theme', 'light'); } catch (e) {}
+      } else {
+        root.setAttribute('data-theme', 'dark');
+        try { localStorage.setItem('emo-theme', 'dark'); } catch (e) {}
+      }
+      label();
+    });
+    label();
+  }
+
+  var menu = document.querySelector('.menu-toggle');
+  var mask = document.querySelector('.sidebar-mask');
+  function closeSidebar() {
+    document.body.classList.remove('sidebar-open');
+    if (menu) menu.setAttribute('aria-expanded', 'false');
+  }
+  if (menu) {
+    menu.addEventListener('click', function () {
+      var open = document.body.classList.toggle('sidebar-open');
+      menu.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
+  if (mask) mask.addEventListener('click', closeSidebar);
+  document.querySelectorAll('.sidebar a').forEach(function (a) {
+    a.addEventListener('click', closeSidebar);
+  });
+
+  document.querySelectorAll('.content h2[id], .content h3[id]').forEach(function (h) {
+    if (h.querySelector('.header-anchor')) return;
+    var a = document.createElement('a');
+    a.className = 'header-anchor';
+    a.href = '#' + h.id;
+    a.textContent = '#';
+    a.setAttribute('aria-hidden', 'true');
+    h.insertBefore(a, h.firstChild);
+  });
+
+  var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.page-toc a'));
+  if (tocLinks.length && 'IntersectionObserver' in window) {
+    var byId = {};
+    tocLinks.forEach(function (a) {
+      var id = decodeURIComponent(a.getAttribute('href').slice(1));
+      byId[id] = a;
+    });
+    var current = null;
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var link = byId[entry.target.id];
+        if (!link || link === current) return;
+        if (current) current.classList.remove('active');
+        link.classList.add('active');
+        current = link;
+      });
+    }, { rootMargin: '-70px 0px -75% 0px' });
+    document.querySelectorAll('.content h2[id], .content h3[id]').forEach(function (h) {
+      observer.observe(h);
+    });
+  }
+})();
+</script>
+<script src="/api/search-index.js?v=b06e114914f4"></script>
+<script>
+(function () {
+  var lang = document.documentElement.lang === 'zh-CN' ? 'zh' : 'en';
+  function normalize(s) { return (s || '').toLowerCase(); }
+
+  document.querySelectorAll('[data-api-page-filter]').forEach(function (input) {
+    var countEl = input.parentElement.querySelector('.api-filter-count');
+    var cards = Array.prototype.slice.call(document.querySelectorAll('.api-entry'));
+    var groups = Array.prototype.slice.call(document.querySelectorAll('.api-type-block, .api-kind-group'));
+    function apply() {
+      var q = normalize(input.value.trim());
+      var shown = 0;
+      cards.forEach(function (card) {
+        var hay = card.getAttribute('data-search') || normalize(card.textContent);
+        var ok = !q || q.split(/\s+/).every(function (w) { return hay.indexOf(w) !== -1; });
+        card.hidden = !ok;
+        if (ok) shown++;
+      });
+      groups.forEach(function (g) {
+        var items = g.querySelectorAll('.api-entry');
+        var any = false;
+        for (var i = 0; i < items.length; i++) {
+          if (!items[i].hidden) { any = true; break; }
+        }
+        g.hidden = !any;
+      });
+      if (countEl) countEl.textContent = q ? (shown + ' ' + (lang === 'zh' ? '个匹配项' : 'matching entries')) : '';
+    }
+    input.addEventListener('input', apply);
+  });
+
+  document.querySelectorAll('[data-api-package-filter]').forEach(function (input) {
+    var cards = Array.prototype.slice.call(document.querySelectorAll('[data-pkg-card]'));
+    function apply() {
+      var q = normalize(input.value.trim());
+      cards.forEach(function (card) {
+        var hay = normalize(card.getAttribute('data-pkg-search') || '');
+        card.hidden = !(q.split(/\s+/).every(function (w) { return hay.indexOf(w) !== -1; }));
+      });
+    }
+    input.addEventListener('input', apply);
+  });
+
+  var index = window.EMO_API_INDEX || [];
+  document.querySelectorAll('[data-api-global-search]').forEach(function (input) {
+    var results = document.querySelector('.api-search-results');
+    var items = [];
+    var active = -1;
+    function clearActive() {
+      items.forEach(function (a) { a.style.background = ''; });
+      active = -1;
+    }
+    function render() {
+      if (!results) return;
+      var q = normalize(input.value.trim());
+      results.textContent = '';
+      items = [];
+      active = -1;
+      if (!q) return;
+      var words = q.split(/\s+/).filter(Boolean);
+      var scored = [];
+      for (var i = 0; i < index.length; i++) {
+        var e = index[i];
+        var hay = normalize(e[0] + ' ' + e[1] + ' ' + e[3] + ' ' + e[2]);
+        var ok = true;
+        for (var w = 0; w < words.length; w++) {
+          if (hay.indexOf(words[w]) === -1) { ok = false; break; }
+        }
+        if (!ok) continue;
+        var name = normalize(e[0]);
+        var score = 10;
+        if (name === q || normalize(e[1]) === q) score = 0;
+        else if (name.indexOf(q) === 0) score = 2;
+        else if (normalize(e[1]).indexOf(q) === 0) score = 3;
+        else if (name.indexOf(q) !== -1) score = 5;
+        scored.push([score, e]);
+        if (scored.length > 400) break;
+      }
+      scored.sort(function (a, b) { return a[0] - b[0] || a[1][0].length - b[1][0].length; });
+      scored.slice(0, 60).forEach(function (pair) {
+        var e = pair[1];
+        var a = document.createElement('a');
+        a.className = 'api-search-hit';
+        a.href = (lang === 'zh' && e[6]) ? e[6] : e[5];
+        var code = document.createElement('code');
+        code.textContent = e[1] || e[0];
+        var kind = document.createElement('span');
+        kind.className = 'hit-kind';
+        kind.textContent = e[2];
+        a.appendChild(code);
+        a.appendChild(kind);
+        if (e[4]) {
+          var sum = document.createElement('span');
+          sum.className = 'hit-summary';
+          sum.textContent = e[4];
+          a.appendChild(sum);
+        }
+        results.appendChild(a);
+        items.push(a);
+      });
+    }
+    input.addEventListener('input', render);
+    input.addEventListener('keydown', function (ev) {
+      if (!items.length) return;
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        clearActive();
+        active = ev.key === 'ArrowDown' ? (active + 1) % items.length : (active <= 0 ? items.length - 1 : active - 1);
+        items[active].style.background = 'var(--panel)';
+        items[active].scrollIntoView({ block: 'nearest' });
+      } else if (ev.key === 'Enter') {
+        ev.preventDefault();
+        window.location.href = items[Math.max(0, active)].href;
+      }
+    });
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    var tag = (document.activeElement && document.activeElement.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    var box = document.querySelector('[data-api-global-search]') || document.querySelector('[data-api-page-filter]');
+    if (box) { ev.preventDefault(); box.focus(); }
+  });
+})();
+</script>
+</body>
+</html>
