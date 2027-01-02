@@ -320,6 +320,9 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
   table { display: block; overflow-x: auto; }
   th, td { overflow-wrap: anywhere; }
 }
+
+.sidebar-sections { margin-bottom: 0.5rem; }
+.sidebar-sections a { font-size: 0.79rem; }
 </style>
 </head>
 <body>
@@ -328,7 +331,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
   </button>
   <a class="site-name" href="/">emo<span>.docs</span></a>
-  <nav class="nav-links"><a class="nav-link" href="/">Overview</a><a class="nav-link" href="/guides/tour/">Language tour</a><a class="nav-link active" href="/guides/emo-ui/intro">EmoUI</a></nav>
+  <nav class="nav-links"><a class="nav-link" href="/">Overview</a><a class="nav-link" href="/intro/">Language</a><a class="nav-link" href="/api/">API Reference</a><a class="nav-link" href="/stdlib/">Stdlib Guide</a><a class="nav-link active" href="/guides/emo-ui/intro">EmoUI</a></nav>
   <div class="nav-controls">
     <div class="lang-toggle" role="group" aria-label="Language"><span class="lang active" aria-current="true">EN</span><a class="lang" href="/zh/guides/emo-ui/intro">中文</a></div>
     <button class="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme" data-label-light="Switch to light theme" data-label-dark="Switch to dark theme">
@@ -342,16 +345,15 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
 </header>
 <div class="page">
   <aside class="sidebar" id="sidebar">
-    <div class="sidebar-group"><p class="sidebar-heading">On this page</p><ul class="page-toc"><li><a href="#the-pieces">The pieces</a></li><li><a href="#1-hello-world">1 · Hello, World</a></li><li><a href="#2-the-loop-and-the-backend-seam">2 · The loop and the backend seam</a></li><li><a href="#3-counter">3 · Counter</a></li><li><a href="#4-layout-and-styles-in-one-page">4 · Layout and styles in one page</a></li><li><a href="#5-where-next">5 · Where next</a></li></ul></div>
+    <div class="sidebar-group"><p class="sidebar-heading">Documentation</p><ul class="page-toc sidebar-sections"><li><a class="" href="/intro/">Language reference</a></li><li><a class="" href="/lang/">Core types guide</a></li><li><a class="" href="/api/">API Reference</a></li><li><a class="" href="/stdlib/">Stdlib guides</a></li><li><a class="" href="/guides/tour/">Language tour</a></li><li><a class="active" href="/guides/emo-ui/intro">EmoUI guide</a></li></ul></div><div class="sidebar-group"><p class="sidebar-heading">On this page</p><ul class="page-toc"><li><a href="#the-pieces">The pieces</a></li><li><a href="#1-hello-world">1 · Hello, World</a></li><li><a href="#2-the-loop-and-the-backend-seam">2 · The loop and the backend seam</a></li><li><a href="#3-counter">3 · Counter</a></li><li><a href="#4-layout-and-styles-in-one-page">4 · Layout and styles in one page</a></li><li><a href="#5-where-next">5 · Where next</a></li></ul></div>
   </aside>
   <div class="sidebar-mask"></div>
   <main class="content">
 <h1 id="getting-started-with-emoui">Getting started with EmoUI</h1>
 <p>EmoUI is Emo's UI framework: one declarative tree of components that
-renders on a macOS/AppKit window, a GTK 4 window, a terminal, a
-server-rendered page, and the browser DOM. An application is plain Emo —
-a model, a pure <code>update</code>, a pure <code>view</code> — and the backend is the only
-platform-specific piece.</p>
+renders on a macOS/AppKit window and a GTK 4 window. An application is
+plain Emo — a model, a pure <code>update</code>, a pure <code>view</code> — and the backend is
+the only platform-specific piece.</p>
 <p>This guide builds two applications from scratch: a window that says
 Hello, World, and a counter with plus and minus buttons. Both are
 complete: each example's <code>package.emo</code> and <code>main.emo</code> are shown in full.</p>
@@ -360,12 +362,11 @@ complete: each example's <code>package.emo</code> and <code>main.emo</code> are 
 <li><strong><code>emo/ui</code></strong> is the portable core: the node constructors (<code>column</code>,
   <code>row</code>, <code>text</code>, <code>button</code>, ...), the typed <code>Style</code>, the loop (<code>ui.run</code>),
   and the backend seam. It is pure Emo and names no platform.</li>
-<li><strong>A backend package</strong> paints the tree: <code>emo/ui_macos</code>,
-  <code>emo/ui_gtk</code>, <code>emo/ui_tui</code>, <code>emo/ui_ssr</code>, <code>emo/ui_browser</code>, and the
-  headless <code>ui.debug</code>.</li>
+<li><strong>A backend package</strong> paints the tree: <code>emo/ui_macos</code>, <code>emo/ui_gtk</code>,
+  and the headless <code>ui.debug</code>.</li>
 <li><strong>The applications below are identical on every backend.</strong> Changing
   the last line of <code>main</code> — and the backend in the manifest — moves the
-  same window to GTK, the terminal, a web page, or the browser.</li>
+  same window to GTK.</li>
 </ul>
 <p>EmoUI lives in this repository under <code>projects/emo-ui/</code>; its packages
 are versioned <code>0.1.0</code> and are not part of the bundled standard library.
@@ -377,7 +378,7 @@ $ scripts/stage-registry.sh &quot;$PWD/.emo-registry&quot;
 $ export EMO_REGISTRY=&quot;$PWD/.emo-registry&quot;
 </code></pre>
 <p>A native window is a built program, not an interpreter run: <code>emo run</code>
-refuses foreign code (E3009), so build with <code>emo build</code> and start the
+refuses foreign code (E3009), so build with <code>emo build -t c</code> and start the
 binary.</p>
 <h2 id="1-hello-world">1 · Hello, World</h2>
 <p>The first application is a window with one line of text.</p>
@@ -394,8 +395,8 @@ package {
 }
 </code></pre>
 <pre><code class="language-emo">// main.emo
-require &quot;emo/ui&quot;
-require &quot;emo/ui_macos&quot;
+import &quot;emo/ui&quot;
+import &quot;emo/ui_macos&quot;
 
 def view(reg ui.Registry, model Int64) ui.Node {
   return ui.column([
@@ -476,21 +477,6 @@ That is why the same application runs everywhere:</p>
 <td><code>c</code> with GTK 4</td>
 </tr>
 <tr>
-<td>Terminal</td>
-<td><code>ui_tui.backend(width, height, input)</code></td>
-<td><code>ocaml</code>, <code>c</code>, <code>typescript</code>, <code>beam</code></td>
-</tr>
-<tr>
-<td>Server page</td>
-<td><code>ui_ssr.backend(title)</code> (or <code>ui_ssr.page(title, root)</code>)</td>
-<td>all five hosted</td>
-</tr>
-<tr>
-<td>Browser</td>
-<td><code>ui_browser.backend(title)</code></td>
-<td><code>browser</code></td>
-</tr>
-<tr>
 <td>Headless</td>
 <td><code>ui.debug.render(root)</code></td>
 <td>every hosted target</td>
@@ -515,8 +501,8 @@ package {
 }
 </code></pre>
 <pre><code class="language-emo">// main.emo
-require &quot;emo/ui&quot;
-require &quot;emo/ui_macos&quot;
+import &quot;emo/ui&quot;
+import &quot;emo/ui_macos&quot;
 
 enum Msg {
   inc,
@@ -591,8 +577,7 @@ owns the platform.</p>
 <li><strong>Widths and heights are <code>(R, Float64)</code></strong>: <code>(R.ok, 12.0)</code> is a size,
   <code>(R.error, 0.0)</code> lets the platform decide. The counters above use
   <code>grow</code> rather than fixed widths, because a <code>Style</code> number is a point
-  on macOS and GTK, a character cell on the terminal, and a pixel in the
-  browser — a fixed size is not portable between them.</li>
+  on macOS and GTK — a fixed size is not portable between them.</li>
 <li><strong>Keys</strong> (<code>ui.keyed("id", node)</code>) keep a child's identity when a list
   reorders. Without a key, identity is position and class.</li>
 </ul>
@@ -600,16 +585,13 @@ owns the platform.</p>
 <ul>
 <li><a href="https://github.com/emo-lang/emo/tree/develop/projects/emo-ui/apps/calculator"><code>projects/emo-ui/apps/calculator/</code></a>
   — the complete worked application: a model, a pure update, a pure
-  view, and seven backend entries (debug, TUI, SSR, macOS, GTK,
-  browser, framebuffer) sharing one app module.</li>
+  view, and four backend entries (debug, macOS, GTK, framebuffer)
+  sharing one app module.</li>
 <li><a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/ui.md"><code>projects/emo-ui/docs/ui.md</code></a> — the
   core reference: nodes, styles, the diff, and the loop.</li>
 <li>The backend references beside it:
   <a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/ui_macos.md"><code>ui_macos</code></a>,
-  <a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/ui_gtk.md"><code>ui_gtk</code></a>,
-  <a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/ui_tui.md"><code>ui_tui</code></a>,
-  <a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/ui_ssr.md"><code>ui_ssr</code></a>,
-  <a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/ui_browser.md"><code>ui_browser</code></a>, and
+  <a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/ui_gtk.md"><code>ui_gtk</code></a>, and
   <a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/debug.md"><code>debug</code></a>.</li>
 <li><a href="https://github.com/emo-lang/emo/blob/develop/docs/emo-ui.md"><code>emo-ui.md</code></a> — why the framework is shaped this way,
   and what the evidence for it was.</li>
@@ -717,5 +699,6 @@ document.querySelectorAll('pre').forEach(function (pre) {
   }
 })();
 </script>
+
 </body>
 </html>

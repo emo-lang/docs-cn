@@ -320,6 +320,9 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
   table { display: block; overflow-x: auto; }
   th, td { overflow-wrap: anywhere; }
 }
+
+.sidebar-sections { margin-bottom: 0.5rem; }
+.sidebar-sections a { font-size: 0.79rem; }
 </style>
 </head>
 <body>
@@ -328,7 +331,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
   </button>
   <a class="site-name" href="/">emo<span>.docs</span></a>
-  <nav class="nav-links"><a class="nav-link" href="/">Overview</a><a class="nav-link active" href="/guides/tour/">Language tour</a><a class="nav-link" href="/guides/emo-ui/intro">EmoUI</a></nav>
+  <nav class="nav-links"><a class="nav-link" href="/">Overview</a><a class="nav-link" href="/intro/">Language</a><a class="nav-link" href="/api/">API Reference</a><a class="nav-link" href="/stdlib/">Stdlib Guide</a><a class="nav-link" href="/guides/emo-ui/intro">EmoUI</a></nav>
   <div class="nav-controls">
     <div class="lang-toggle" role="group" aria-label="Language"><span class="lang active" aria-current="true">EN</span><a class="lang" href="/zh/guides/tour/">中文</a></div>
     <button class="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme" data-label-light="Switch to light theme" data-label-dark="Switch to dark theme">
@@ -342,7 +345,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
 </header>
 <div class="page">
   <aside class="sidebar" id="sidebar">
-    <div class="sidebar-group"><p class="sidebar-heading">On this page</p><ul class="page-toc"><li><a href="#0-quick-start">0 · Quick start</a></li><li><a href="#1-values-and-bindings">1 · Values and bindings</a></li><li><a href="#2-control-flow">2 · Control flow</a></li><li><a href="#3-functions-and-blocks">3 · Functions and blocks</a></li><li><a href="#4-classes-and-interfaces">4 · Classes and interfaces</a></li><li><a href="#5-enums-and-case">5 · Enums and case</a></li><li><a href="#6-collections">6 · Collections</a></li><li><a href="#7-errors-are-values">7 · Errors are values</a></li><li><a href="#8-modules-and-packages">8 · Modules and packages</a></li><li><a href="#9-processes">9 · Processes</a></li><li><a href="#10-a-small-business-slice">10 · A small business slice</a></li><li><a href="#11-where-next">11 · Where next</a></li></ul></div>
+    <div class="sidebar-group"><p class="sidebar-heading">Documentation</p><ul class="page-toc sidebar-sections"><li><a class="" href="/intro/">Language reference</a></li><li><a class="" href="/lang/">Core types guide</a></li><li><a class="" href="/api/">API Reference</a></li><li><a class="" href="/stdlib/">Stdlib guides</a></li><li><a class="active" href="/guides/tour/">Language tour</a></li><li><a class="" href="/guides/emo-ui/intro">EmoUI guide</a></li></ul></div><div class="sidebar-group"><p class="sidebar-heading">On this page</p><ul class="page-toc"><li><a href="#0-quick-start">0 · Quick start</a></li><li><a href="#1-values-and-bindings">1 · Values and bindings</a></li><li><a href="#2-control-flow">2 · Control flow</a></li><li><a href="#3-functions-and-blocks">3 · Functions and blocks</a></li><li><a href="#4-structs-and-interfaces">4 · Structs and interfaces</a></li><li><a href="#5-enums-and-case">5 · Enums and case</a></li><li><a href="#6-collections">6 · Collections</a></li><li><a href="#7-errors-are-values">7 · Errors are values</a></li><li><a href="#8-modules-and-packages">8 · Modules and packages</a></li><li><a href="#9-processes">9 · Processes</a></li><li><a href="#10-a-small-business-slice">10 · A small business slice</a></li><li><a href="#11-where-next">11 · Where next</a></li></ul></div>
   </aside>
   <div class="sidebar-mask"></div>
   <main class="content">
@@ -355,9 +358,9 @@ illustrative pseudocode.</p>
 If you have an afternoon, read the whole thing and type the examples.</p>
 <h2 id="0-quick-start">0 · Quick start</h2>
 <p>A program in Emo is a sequence of declarations and statements, read top to
-bottom. Classes are value types, functions are plain <code>def</code>s, and a cart is
+bottom. Structs are value types, functions are plain <code>def</code>s, and a cart is
 just an array of items:</p>
-<pre><code class="language-emo">class Item {
+<pre><code class="language-emo">struct Item {
   def init(name String, price Int64) {
     self.name = name
     self.price = price
@@ -532,11 +535,11 @@ println(&quot;min ${lo}, max ${hi}&quot;)
 </code></pre>
 <pre class="output"><code class="language-output">min 1, max 9
 </code></pre>
-<h2 id="4-classes-and-interfaces">4 · Classes and interfaces</h2>
-<p><code>class</code> is the only notation for user-defined types. Fields come into
-existence through <code>self.x = ...</code> inside <code>init</code>, and nowhere else — a class
+<h2 id="4-structs-and-interfaces">4 · Structs and interfaces</h2>
+<p><code>struct</code> is the only notation for user-defined types. Fields come into
+existence through <code>self.x = ...</code> inside <code>init</code>, and nowhere else — a struct
 is an immutable value type, and instances with equal content are <code>==</code>:</p>
-<pre><code class="language-emo">class Point {
+<pre><code class="language-emo">struct Point {
   def init(x Int64, y Int64) {
     self.x = x
     self.y = y
@@ -559,7 +562,7 @@ true
 </code></pre>
 <p>Methods end in <code>?</code> when they answer a Bool. A method that "changes" a
 value returns a new instance; the original is untouched:</p>
-<pre><code class="language-emo">class Ticket {
+<pre><code class="language-emo">struct Ticket {
   def init(price Int64, sold Bool) {
     self.price = price
     self.sold = sold
@@ -592,18 +595,18 @@ true
 </code></pre>
 <p>An <code>interface</code> declares method signatures, and satisfaction is structural —
 no <code>implements</code> declaration, no inheritance. The interface belongs to the
-consumer: a class never needs to know it exists:</p>
+consumer: a struct never needs to know it exists:</p>
 <pre><code class="language-emo">interface Greeter {
   def greet() String
 }
 
-class English {
+struct English {
   def greet() String {
     return &quot;Hello&quot;
   }
 }
 
-class Chinese {
+struct Chinese {
   def greet() String {
     return &quot;你好&quot;
   }
@@ -619,6 +622,53 @@ println(welcome(Chinese.new()))
 <pre class="output"><code class="language-output">Hello!
 你好!
 </code></pre>
+<p>A struct may declare <strong>type parameters</strong>, a bracketed list after its name.
+They name the types an instance gets, and every use of the struct is checked
+against them — the constructor's arguments settle them, and a method's
+answer takes the instance's type. No type is spelled at the call site:</p>
+<pre><code class="language-emo">struct Cell[T] {
+  def init(value T) {
+    self.value = value
+  }
+
+  def get() T {
+    return self.value
+  }
+}
+
+struct Pair[K, V] {
+  def init(key K, value V) {
+    self.key = key
+    self.value = value
+  }
+
+  def swap() Pair[V, K] {
+    return Pair.new(self.value, self.key)
+  }
+
+  def second() V {
+    return self.value
+  }
+}
+
+const answer = Cell.new(41)
+println(answer.get() + 1)
+
+const word Cell[String] = Cell.new(&quot;hi&quot;)
+println(word.get() + &quot;!&quot;)
+
+const pair = Pair.new(1, &quot;one&quot;)
+println(pair.swap().second())
+</code></pre>
+<pre class="output"><code class="language-output">42
+hi!
+1
+</code></pre>
+<p><code>Cell.new(41)</code> is a <code>Cell[Int64]</code> from its argument, so <code>answer.get() + 1</code>
+is checked as Int64 arithmetic; a binding may spell the arguments when it
+wants to, as <code>word</code> does. Inside the struct a value of <code>T</code> is stored,
+passed, and returned, never operated on — its type is the instance's to
+say (see <a href="/intro/type-system/">Type System</a>).</p>
 <h2 id="5-enums-and-case">5 · Enums and <code>case</code></h2>
 <p>An <code>enum</code> is a closed set of named values. <code>case</code> matches a value against
 patterns; branches are <code>pattern then { ... }</code>, the first match wins, and
@@ -644,12 +694,12 @@ println(name(Color.blue))
 blue
 </code></pre>
 <p>A branch may carry a <code>when</code> guard, and a tuple scrutinee matches several
-facts at once. <code>_</code> matches anything:</p>
+facts at once. <code>default</code> catches whatever is left:</p>
 <pre><code class="language-emo">def mood(n Int64) String {
   case n {
     0 then { return &quot;zero&quot; }
     _ when n &lt; 0 then { return &quot;negative&quot; }
-    _ then { return &quot;positive&quot; }
+    default then { return &quot;positive&quot; }
   }
 }
 
@@ -762,15 +812,15 @@ show:</p>
 </code></pre>
 <h2 id="8-modules-and-packages">8 · Modules and packages</h2>
 <p>A file is a module, and a directory is a module path. A package is a
-module prefix: <code>require "json"</code> brings the standard library's JSON
+module prefix: <code>import "json"</code> brings the standard library's JSON
 package into scope, and the manifest pins the version. There is no
 install step — the compiler carries the standard library inside it.</p>
-<pre><code class="language-emo">require &quot;json&quot;
+<pre><code class="language-emo">import &quot;json&quot;
 
 const (R.ok, doc) = json.decode(&quot;{\&quot;name\&quot;: \&quot;tea\&quot;, \&quot;price\&quot;: 12}&quot;)
 if doc.is(json.JsonObject) {
   println(doc.get(&quot;name&quot;).as_string())
-  println(doc.get(&quot;price&quot;).as_int())
+  println(doc.get(&quot;price&quot;).as_int64())
 }
 </code></pre>
 <pre class="output"><code class="language-output">tea
@@ -779,7 +829,7 @@ if doc.is(json.JsonObject) {
 <p>The same package builds documents as well as reading them. Objects and
 arrays are built from explicit pairs and arrays, and <code>encode</code> writes the
 compact form:</p>
-<pre><code class="language-emo">require &quot;json&quot;
+<pre><code class="language-emo">import &quot;json&quot;
 
 const order = json.object([
   (&quot;id&quot;, json.int64(7)),
@@ -791,12 +841,10 @@ println(json.encode(order))
 </code></pre>
 <h2 id="9-processes">9 · Processes</h2>
 <p>A process is cheap: <code>do call()</code> starts one and answers its pid. A message
-is sent with <code>&lt;-</code>, and <code>receive</code> matches the message at the head of the
-mailbox against its branches. The language also offers <strong>selective</strong>
-receive — a guard (<code>n when n &gt; 3</code>) or a pattern the head does not match
-lets the mailbox be scanned, with the non-matching message staying queued —
-but the Wasm backend in this tree dispatches the head only, so the runnable
-blocks below stay with FIFO receives.</p>
+is sent with <code>&lt;-</code>, and <code>receive</code> matches its branches against the
+messages in the mailbox. The language also offers <strong>selective</strong> receive —
+a guard (<code>n when n &gt; 3</code>) or a pattern the head does not match lets the
+mailbox be scanned, with the non-matching message staying queued.</p>
 <pre><code class="language-emo">def worker(boss Pid, n Int64) {
   boss &lt;- n * 2
 }
@@ -809,9 +857,8 @@ receive {
 </code></pre>
 <pre class="output"><code class="language-output">42
 </code></pre>
-<p>Messages queue in the order they arrive, and each <code>receive</code> takes the head.
-On Wasm a <code>receive</code> must be the last statement of its body, so a second take
-is its own function:</p>
+<p>Messages queue in the order they arrive, and each <code>receive</code> takes the first
+message its branches match:</p>
 <pre><code class="language-emo">def first(boss Pid) {
   boss &lt;- &quot;first&quot;
 }
@@ -836,13 +883,13 @@ take()
 second
 </code></pre>
 <h2 id="10-a-small-business-slice">10 · A small business slice</h2>
-<p>The pieces meet in one program: JSON from the outside world, a class for
+<p>The pieces meet in one program: JSON from the outside world, a struct for
 the domain value, <code>(R, …)</code> for data that can be wrong, a <code>Map</code> for the
 report, and integer arithmetic for money. It decodes an order, validates
 each line, totals by category, and adds tax — the shape of a small service:</p>
-<pre><code class="language-emo">require &quot;json&quot;
+<pre><code class="language-emo">import &quot;json&quot;
 
-class Line {
+struct Line {
   def init(name String, category String, price Int64, qty Int64) {
     self.name = name
     self.category = category
@@ -859,8 +906,8 @@ def parse_line(item json.Json) (R, Line) {
   if item.is(json.JsonObject) {
     const name = item.get(&quot;name&quot;).as_string()
     const category = item.get(&quot;category&quot;).as_string()
-    const price = item.get(&quot;price&quot;).as_int()
-    const qty = item.get(&quot;qty&quot;).as_int()
+    const price = item.get(&quot;price&quot;).as_int64()
+    const qty = item.get(&quot;qty&quot;).as_int64()
     if qty &lt;= 0 {
       return (R.error, &quot;order: ${name} has no quantity&quot;)
     }
@@ -896,7 +943,7 @@ if doc.is(json.JsonObject) {
     for var i = 0; i &lt; categories.length(); i = i + 1 {
       net = net + totals.get(categories[i])
     }
-    const tax = net * doc.get(&quot;tax&quot;).as_int() / 100
+    const tax = net * doc.get(&quot;tax&quot;).as_int64() / 100
     println(totals)
     println(&quot;net ${net}, tax ${tax}, total ${net + tax}&quot;)
   }
@@ -907,27 +954,27 @@ net 74, tax 7, total 81
 </code></pre>
 <p>The program never asks "could this be null": a value is a <code>Json</code>, the
 narrowing <code>is()</code> calls prove its shape, and a failed parse is a value the
-<code>case</code> handles. The domain class carries the arithmetic, and the <code>Map</code>
+<code>case</code> handles. The domain struct carries the arithmetic, and the <code>Map</code>
 keeps the report in the order categories were first seen.</p>
 <h2 id="11-where-next">11 · Where next</h2>
 <p>You now know the shape of the language: explicit calls, <code>const</code>/<code>var</code>,
-classes as immutable value types, structural interfaces, <code>case</code> with
+structs as immutable value types, structural interfaces, <code>case</code> with
 guards, collections, <code>(R, …)</code> errors, packages, and processes.</p>
 <p>The next reads:</p>
 <ul>
 <li><a href="https://github.com/emo-lang/emo/tree/develop/examples/language_tour"><code>examples/language_tour/</code></a> — one longer
   program that runs on every target, with a golden output.</li>
-<li><a href="https://github.com/emo-lang/emo/blob/develop/docs/intro/syntax.md"><code>docs/intro/syntax.md</code></a> — the complete syntax
+<li><a href="/intro/syntax/"><code>docs/intro/syntax.md</code></a> — the complete syntax
   reference, including sugar (<code>:chain</code>, <code>:foreach</code>, <code>:when</code>) and the
   naming rules.</li>
-<li><a href="https://github.com/emo-lang/emo/blob/develop/docs/intro/type-system.md"><code>docs/intro/type-system.md</code></a> — gradual typing,
+<li><a href="/intro/type-system/"><code>docs/intro/type-system.md</code></a> — gradual typing,
   width-explicit numbers, and narrowing.</li>
-<li><a href="https://github.com/emo-lang/emo/blob/develop/docs/stdlib.md"><code>docs/stdlib.md</code></a> — the standard library: JSON, YAML,
+<li><a href="/stdlib/"><code>docs/stdlib.md</code></a> — the standard library: JSON, YAML,
   TOML, HTTP, SQL, crypto, plotting, and more.</li>
-<li><a href="https://github.com/emo-lang/emo/blob/develop/docs/intro/testing.md"><code>docs/intro/testing.md</code></a> — <code>emo test</code> and the
+<li><a href="/intro/testing/"><code>docs/intro/testing.md</code></a> — <code>emo test</code> and the
   <code>expect_*</code> assertions (interpreter only, which is why this tour does
   not run them).</li>
-<li><a href="https://github.com/emo-lang/emo/blob/develop/docs/intro/concurrency.md"><code>docs/intro/concurrency.md</code></a> — processes,
+<li><a href="/intro/concurrency/"><code>docs/intro/concurrency.md</code></a> — processes,
   message passing, and the scheduler.</li>
 </ul>
 <p>Beyond the language, EmoUI builds interfaces from the same ordinary
@@ -1035,5 +1082,6 @@ document.querySelectorAll('pre').forEach(function (pre) {
   }
 })();
 </script>
+
 </body>
 </html>

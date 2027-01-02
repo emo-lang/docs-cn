@@ -320,6 +320,9 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
   table { display: block; overflow-x: auto; }
   th, td { overflow-wrap: anywhere; }
 }
+
+.sidebar-sections { margin-bottom: 0.5rem; }
+.sidebar-sections a { font-size: 0.79rem; }
 </style>
 </head>
 <body>
@@ -328,7 +331,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
   </button>
   <a class="site-name" href="/zh/">emo<span>.docs</span></a>
-  <nav class="nav-links"><a class="nav-link" href="/zh/">概览</a><a class="nav-link active" href="/zh/guides/tour/">语言导览</a><a class="nav-link" href="/zh/guides/emo-ui/intro">EmoUI</a></nav>
+  <nav class="nav-links"><a class="nav-link" href="/zh/">概览</a><a class="nav-link" href="/zh/intro/">语言</a><a class="nav-link" href="/zh/api/">API 参考</a><a class="nav-link" href="/zh/stdlib/">标准库指南</a><a class="nav-link" href="/zh/guides/emo-ui/intro">EmoUI</a></nav>
   <div class="nav-controls">
     <div class="lang-toggle" role="group" aria-label="Language"><a class="lang" href="/guides/tour/">EN</a><span class="lang active" aria-current="true">中文</span></div>
     <button class="theme-toggle" type="button" aria-label="切换到深色主题" title="切换到深色主题" data-label-light="切换到浅色主题" data-label-dark="切换到深色主题">
@@ -342,20 +345,20 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
 </header>
 <div class="page">
   <aside class="sidebar" id="sidebar">
-    <div class="sidebar-group"><p class="sidebar-heading">本页目录</p><ul class="page-toc"><li><a href="#0">0 · 快速开始</a></li><li><a href="#1">1 · 值与绑定</a></li><li><a href="#2">2 · 控制流</a></li><li><a href="#3">3 · 函数与块</a></li><li><a href="#4">4 · 类与接口</a></li><li><a href="#5-case">5 · 枚举与 case</a></li><li><a href="#6">6 · 集合</a></li><li><a href="#7">7 · 错误是值</a></li><li><a href="#8">8 · 模块与包</a></li><li><a href="#9">9 · 进程</a></li><li><a href="#10">10 · 一个小业务切片</a></li><li><a href="#11">11 · 接下来</a></li></ul></div>
+    <div class="sidebar-group"><p class="sidebar-heading">文档导航</p><ul class="page-toc sidebar-sections"><li><a class="" href="/zh/intro/">语言参考</a></li><li><a class="" href="/zh/lang/">核心类型指南</a></li><li><a class="" href="/zh/api/">API 参考</a></li><li><a class="" href="/zh/stdlib/">标准库指南</a></li><li><a class="active" href="/zh/guides/tour/">语言导览</a></li><li><a class="" href="/zh/guides/emo-ui/intro">EmoUI 指南</a></li></ul></div><div class="sidebar-group"><p class="sidebar-heading">本页目录</p><ul class="page-toc"><li><a href="#0-快速开始">0 · 快速开始</a></li><li><a href="#1-值与绑定">1 · 值与绑定</a></li><li><a href="#2-控制流">2 · 控制流</a></li><li><a href="#3-函数与块">3 · 函数与块</a></li><li><a href="#4-struct-与接口">4 · struct 与接口</a></li><li><a href="#5-枚举与-case">5 · 枚举与 case</a></li><li><a href="#6-集合">6 · 集合</a></li><li><a href="#7-错误是值">7 · 错误是值</a></li><li><a href="#8-模块与包">8 · 模块与包</a></li><li><a href="#9-进程">9 · 进程</a></li><li><a href="#10-一个小业务切片">10 · 一个小业务切片</a></li><li><a href="#11-接下来">11 · 接下来</a></li></ul></div>
   </aside>
   <div class="sidebar-mask"></div>
   <main class="content">
-<h1 id="emo">Emo 语言导览</h1>
+<h1 id="emo-语言导览">Emo 语言导览</h1>
 <p>这个导览是一份可以读、也可以跑的程序。每个标记为 <code>run</code> 的 Emo 块都会在
 检查文档时编译成 Wasm 并执行;每个程序后面的块就是它打印的内容，一字不差。
 这里没有示意性的伪代码。</p>
 <p>如果你只有十分钟，读快速开始和头两章;如果你有一个下午，读完全部并把例子
 敲一遍。</p>
-<h2 id="0">0 · 快速开始</h2>
-<p>Emo 的程序就是从上到下读的声明与语句。类是值类型，函数就是普通的 <code>def</code>，
+<h2 id="0-快速开始">0 · 快速开始</h2>
+<p>Emo 的程序就是从上到下读的声明与语句。struct 是值类型，函数就是普通的 <code>def</code>，
 购物车不过是一个 Item 数组：</p>
-<pre><code class="language-emo">class Item {
+<pre><code class="language-emo">struct Item {
   def init(name String, price Int64) {
     self.name = name
     self.price = price
@@ -378,7 +381,7 @@ println(&quot;${cart.length()} items, ${total(cart)} yuan&quot;)
 <p>那段程序里的一切都是普通语法：绑定是 <code>const</code> 或 <code>var</code>，调用有括号，
 <code>for</code> 循环有三个子句，<code>return</code> 写在明处。Emo 没有隐式的"最后表达式作为
 返回值"，没有继承，也没有模板语言。</p>
-<h2 id="1">1 · 值与绑定</h2>
+<h2 id="1-值与绑定">1 · 值与绑定</h2>
 <p><code>const</code> 绑定一次;<code>var</code> 绑定可变值，作用域是所在的块。数字、字符串与布尔
 都是普通值，字符串里的 <code>${...}</code> 可以运行任意表达式：</p>
 <pre><code class="language-emo">const name = &quot;Emo&quot;
@@ -410,7 +413,7 @@ ab
 世
 19990
 </code></pre>
-<h2 id="2">2 · 控制流</h2>
+<h2 id="2-控制流">2 · 控制流</h2>
 <p><code>if</code> 只有一种语句形状，<code>else</code> 可选;没有 <code>else if</code>，进一步的判断是可见地
 嵌套的 <code>if</code>。单行形式是表达式，用来选一个值：</p>
 <pre><code class="language-emo">const n = 42
@@ -458,7 +461,7 @@ countdown 1
 2
 3
 </code></pre>
-<h2 id="3">3 · 函数与块</h2>
+<h2 id="3-函数与块">3 · 函数与块</h2>
 <p><code>def</code> 声明函数或方法。参数类型必须显式;返回类型写在参数表之后，声明了
 返回类型的函数必须在每条路径上返回。实参可以按位置或按名字传递——具名
 实参保持参数顺序：</p>
@@ -524,10 +527,10 @@ println(&quot;min ${lo}, max ${hi}&quot;)
 </code></pre>
 <pre class="output"><code class="language-output">min 1, max 9
 </code></pre>
-<h2 id="4">4 · 类与接口</h2>
-<p><code>class</code> 是用户定义类型的唯一写法。字段只在 <code>init</code> 里通过 <code>self.x = ...</code>
-产生，别处都不行——类是值类型，内容相等的实例 <code>==</code>：</p>
-<pre><code class="language-emo">class Point {
+<h2 id="4-struct-与接口">4 · struct 与接口</h2>
+<p><code>struct</code> 是不可变值类型的写法。字段只在 <code>init</code> 里通过 <code>self.x = ...</code>
+产生，别处都不行—— struct 是值类型，内容相等的实例 <code>==</code>：</p>
+<pre><code class="language-emo">struct Point {
   def init(x Int64, y Int64) {
     self.x = x
     self.y = y
@@ -549,7 +552,7 @@ println(p == Point.new(x: 1, y: 2))
 true
 </code></pre>
 <p>方法返回 Bool 时以 <code>?</code> 结尾。"修改"值的方法返回一个新实例，原值不变：</p>
-<pre><code class="language-emo">class Ticket {
+<pre><code class="language-emo">struct Ticket {
   def init(price Int64, sold Bool) {
     self.price = price
     self.sold = sold
@@ -581,18 +584,18 @@ ticket 80: sold
 true
 </code></pre>
 <p><code>interface</code> 声明方法签名，满足是结构性的——没有 <code>implements</code> 声明，没有
-继承。接口属于使用方：类永远不需要知道它存在：</p>
+继承。接口属于使用方：struct 永远不需要知道它存在：</p>
 <pre><code class="language-emo">interface Greeter {
   def greet() String
 }
 
-class English {
+struct English {
   def greet() String {
     return &quot;Hello&quot;
   }
 }
 
-class Chinese {
+struct Chinese {
   def greet() String {
     return &quot;你好&quot;
   }
@@ -608,7 +611,47 @@ println(welcome(Chinese.new()))
 <pre class="output"><code class="language-output">Hello!
 你好!
 </code></pre>
-<h2 id="5-case">5 · 枚举与 <code>case</code></h2>
+<p>struct 可以在名字之后用方括号声明<strong>类型参数</strong>。类型参数指明实例拿到的类型，struct 的每一次使用都按它们检查——构造器的实参确定它们，方法的返回值取实例的类型。调用处不用写出任何类型：</p>
+<pre><code class="language-emo">struct Cell[T] {
+  def init(value T) {
+    self.value = value
+  }
+
+  def get() T {
+    return self.value
+  }
+}
+
+struct Pair[K, V] {
+  def init(key K, value V) {
+    self.key = key
+    self.value = value
+  }
+
+  def swap() Pair[V, K] {
+    return Pair.new(self.value, self.key)
+  }
+
+  def second() V {
+    return self.value
+  }
+}
+
+const answer = Cell.new(41)
+println(answer.get() + 1)
+
+const word Cell[String] = Cell.new(&quot;hi&quot;)
+println(word.get() + &quot;!&quot;)
+
+const pair = Pair.new(1, &quot;one&quot;)
+println(pair.swap().second())
+</code></pre>
+<pre class="output"><code class="language-output">42
+hi!
+1
+</code></pre>
+<p><code>Cell.new(41)</code> 由实参得到 <code>Cell[Int64]</code>，所以 <code>answer.get() + 1</code> 按 Int64 算术检查；需要时绑定也可以写出类型实参，<code>word</code> 就是这样写的。在 struct 的内部，类型为 <code>T</code> 的值只能存储、传递和返回，不能参与运算——它的类型由实例决定（见<a href="/zh/intro/type-system/">类型系统</a>）。</p>
+<h2 id="5-枚举与-case">5 · 枚举与 <code>case</code></h2>
 <p><code>enum</code> 是一组封闭的具名值。<code>case</code> 用一个值去匹配模式;分支写作
 <code>pattern then { ... }</code>，第一个匹配者胜出，枚举匹配必须覆盖每个成员：</p>
 <pre><code class="language-emo">enum Color {
@@ -631,13 +674,13 @@ println(name(Color.blue))
 <pre class="output"><code class="language-output">red
 blue
 </code></pre>
-<p>分支可以带 <code>when</code> 守卫，元组被匹配值可以一次匹配多个事实。<code>_</code> 匹配任何
-东西：</p>
+<p>分支可以带 <code>when</code> 守卫，元组被匹配值可以一次匹配多个事实。<code>default</code> 接住
+剩下的所有值：</p>
 <pre><code class="language-emo">def mood(n Int64) String {
   case n {
     0 then { return &quot;zero&quot; }
     _ when n &lt; 0 then { return &quot;negative&quot; }
-    _ then { return &quot;positive&quot; }
+    default then { return &quot;positive&quot; }
   }
 }
 
@@ -663,7 +706,7 @@ even and big
 even and small
 odd
 </code></pre>
-<h2 id="6">6 · 集合</h2>
+<h2 id="6-集合">6 · 集合</h2>
 <p>数组是定长值，写作 <code>[a, b, c]</code>;<code>ArrayBuilder</code> 通过 push 增长，用
 <code>to_array()</code> 交出数组：</p>
 <pre><code class="language-emo">const xs = [3, 1, 4, 1, 5]
@@ -697,7 +740,7 @@ println(ages.has(&quot;carol&quot;))
 [alice, bob]
 false
 </code></pre>
-<h2 id="7">7 · 错误是值</h2>
+<h2 id="7-错误是值">7 · 错误是值</h2>
 <p>可能因数据而失败的调用返回元组：<code>(R.ok, value)</code> 或 <code>(R.error, reason)</code>。
 <code>R</code> 是内建的结果枚举;用 <code>case</code> 匹配，编译器会把两个分支都看在眼里：</p>
 <pre><code class="language-emo">def parse_flag(raw String) (R, String) {
@@ -744,16 +787,16 @@ println(value)
   return n
 }
 </code></pre>
-<h2 id="8">8 · 模块与包</h2>
-<p>文件就是模块，目录就是模块路径。包是模块前缀：<code>require "json"</code> 把标准库
+<h2 id="8-模块与包">8 · 模块与包</h2>
+<p>文件就是模块，目录就是模块路径。包是模块前缀：<code>import "json"</code> 把标准库
 的 JSON 包引入作用域，manifest 钉住版本。没有安装步骤——编译器把标准库
 带在二进制里。</p>
-<pre><code class="language-emo">require &quot;json&quot;
+<pre><code class="language-emo">import &quot;json&quot;
 
 const (R.ok, doc) = json.decode(&quot;{\&quot;name\&quot;: \&quot;tea\&quot;, \&quot;price\&quot;: 12}&quot;)
 if doc.is(json.JsonObject) {
   println(doc.get(&quot;name&quot;).as_string())
-  println(doc.get(&quot;price&quot;).as_int())
+  println(doc.get(&quot;price&quot;).as_int64())
 }
 </code></pre>
 <pre class="output"><code class="language-output">tea
@@ -761,7 +804,7 @@ if doc.is(json.JsonObject) {
 </code></pre>
 <p>同一个包也能构造文档，不只是读取。对象与数组由显式的键值对和数组搭起来，
 <code>encode</code> 写出紧凑形式：</p>
-<pre><code class="language-emo">require &quot;json&quot;
+<pre><code class="language-emo">import &quot;json&quot;
 
 const order = json.object([
   (&quot;id&quot;, json.int64(7)),
@@ -771,12 +814,11 @@ println(json.encode(order))
 </code></pre>
 <pre class="output"><code class="language-output">{&quot;id&quot;:7,&quot;tags&quot;:[&quot;fresh&quot;,&quot;hot&quot;]}
 </code></pre>
-<h2 id="9">9 · 进程</h2>
+<h2 id="9-进程">9 · 进程</h2>
 <p>进程很便宜：<code>do call()</code> 启动一个，并给出它的 pid。消息用 <code>&lt;-</code> 发送，
-<code>receive</code> 用分支去匹配邮箱头部的消息。语言还提供<strong>选择性</strong>接收——一个
+<code>receive</code> 用分支去匹配邮箱里的消息。语言还提供<strong>选择性</strong>接收——一个
 守卫(<code>n when n &gt; 3</code>)或一个头部不匹配的模式会让邮箱被扫描，不匹配的
-消息留在队列里——但本树中的 Wasm 后端只分派头部，所以下面的可运行块都用
-FIFO 接收。</p>
+消息留在队列里。</p>
 <pre><code class="language-emo">def worker(boss Pid, n Int64) {
   boss &lt;- n * 2
 }
@@ -789,8 +831,7 @@ receive {
 </code></pre>
 <pre class="output"><code class="language-output">42
 </code></pre>
-<p>消息按到达顺序排队，每个 <code>receive</code> 取走头部。在 Wasm 上 <code>receive</code> 必须是
-它所在体的最后一条语句，所以第二次取用要写成一个独立函数：</p>
+<p>消息按到达顺序排队，每个 <code>receive</code> 取走其分支匹配的第一条消息：</p>
 <pre><code class="language-emo">def first(boss Pid) {
   boss &lt;- &quot;first&quot;
 }
@@ -814,13 +855,13 @@ take()
 <pre class="output"><code class="language-output">first
 second
 </code></pre>
-<h2 id="10">10 · 一个小业务切片</h2>
-<p>各部分在一个程序里会合：来自外部世界的 JSON、承载领域值的类、为可能出错
+<h2 id="10-一个小业务切片">10 · 一个小业务切片</h2>
+<p>各部分在一个程序里会合：来自外部世界的 JSON、承载领域值的 struct、为可能出错
 的数据准备的 <code>(R, …)</code>、为报表准备的 <code>Map</code>，以及用整数运算处理金额。它
 解码一笔订单，逐行校验，按类别汇总，再加上税额——一个小服务的形状：</p>
-<pre><code class="language-emo">require &quot;json&quot;
+<pre><code class="language-emo">import &quot;json&quot;
 
-class Line {
+struct Line {
   def init(name String, category String, price Int64, qty Int64) {
     self.name = name
     self.category = category
@@ -837,8 +878,8 @@ def parse_line(item json.Json) (R, Line) {
   if item.is(json.JsonObject) {
     const name = item.get(&quot;name&quot;).as_string()
     const category = item.get(&quot;category&quot;).as_string()
-    const price = item.get(&quot;price&quot;).as_int()
-    const qty = item.get(&quot;qty&quot;).as_int()
+    const price = item.get(&quot;price&quot;).as_int64()
+    const qty = item.get(&quot;qty&quot;).as_int64()
     if qty &lt;= 0 {
       return (R.error, &quot;order: ${name} has no quantity&quot;)
     }
@@ -874,7 +915,7 @@ if doc.is(json.JsonObject) {
     for var i = 0; i &lt; categories.length(); i = i + 1 {
       net = net + totals.get(categories[i])
     }
-    const tax = net * doc.get(&quot;tax&quot;).as_int() / 100
+    const tax = net * doc.get(&quot;tax&quot;).as_int64() / 100
     println(totals)
     println(&quot;net ${net}, tax ${tax}, total ${net + tax}&quot;)
   }
@@ -884,25 +925,25 @@ if doc.is(json.JsonObject) {
 net 74, tax 7, total 81
 </code></pre>
 <p>程序从不问"这会不会是 null"：一个值就是 <code>Json</code>，<code>is()</code> 收窄证明它的
-形状，解析失败是 <code>case</code> 处理的值。领域类承载算术，<code>Map</code> 让报表保持类别
+形状，解析失败是 <code>case</code> 处理的值。领域 struct 承载算术，<code>Map</code> 让报表保持类别
 首次出现的顺序。</p>
-<h2 id="11">11 · 接下来</h2>
+<h2 id="11-接下来">11 · 接下来</h2>
 <p>你现在已经知道这门语言的形状：显式的调用、<code>const</code>/<code>var</code>、作为不可变值
-类型的类、结构化接口、带守卫的 <code>case</code>、集合、<code>(R, …)</code> 错误、包，以及
+类型的 struct、结构化接口、带守卫的 <code>case</code>、集合、<code>(R, …)</code> 错误、包，以及
 进程。</p>
 <p>接下来的阅读：</p>
 <ul>
 <li><a href="https://github.com/emo-lang/emo/tree/develop/examples/language_tour"><code>examples/language_tour/</code></a> —— 一个更长的
   程序，在每个目标上运行，并带有 golden 输出。</li>
-<li><a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/intro/syntax.md"><code>docs/intro/syntax.md</code></a> —— 完整语法参考，包括糖
+<li><a href="/zh/intro/syntax/"><code>docs/intro/syntax.md</code></a> —— 完整语法参考，包括糖
   (<code>:chain</code>、<code>:foreach</code>、<code>:when</code>)与命名规则。</li>
-<li><a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/intro/type-system.md"><code>docs/intro/type-system.md</code></a> —— 渐近类型、显式
+<li><a href="/zh/intro/type-system/"><code>docs/intro/type-system.md</code></a> —— 渐近类型、显式
   位宽的数值与收窄。</li>
-<li><a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/stdlib.md"><code>docs/stdlib.md</code></a> —— 标准库：JSON、YAML、TOML、HTTP、SQL、
+<li><a href="/zh/stdlib/"><code>docs/stdlib.md</code></a> —— 标准库：JSON、YAML、TOML、HTTP、SQL、
   crypto、绘图，等等。</li>
-<li><a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/intro/testing.md"><code>docs/intro/testing.md</code></a> —— <code>emo test</code> 与 <code>expect_*</code>
+<li><a href="/zh/intro/testing/"><code>docs/intro/testing.md</code></a> —— <code>emo test</code> 与 <code>expect_*</code>
   断言(仅解释器，所以本导览不运行它们)。</li>
-<li><a href="https://github.com/emo-lang/emo/blob/develop/docs/zh-CN/intro/concurrency.md"><code>docs/intro/concurrency.md</code></a> —— 进程、消息传递与
+<li><a href="/zh/intro/concurrency/"><code>docs/intro/concurrency.md</code></a> —— 进程、消息传递与
   调度器。</li>
 </ul>
 <p>语言之外，EmoUI 用同样的普通语法构建界面，EmoOS(及其桌面)把同样的代码
@@ -1009,5 +1050,6 @@ document.querySelectorAll('pre').forEach(function (pre) {
   }
 })();
 </script>
+
 </body>
 </html>

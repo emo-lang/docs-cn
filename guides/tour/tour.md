@@ -11,11 +11,11 @@ If you have an afternoon, read the whole thing and type the examples.
 ## 0 · Quick start
 
 A program in Emo is a sequence of declarations and statements, read top to
-bottom. Classes are value types, functions are plain `def`s, and a cart is
+bottom. Structs are value types, functions are plain `def`s, and a cart is
 just an array of items:
 
 ```emo run id=quickstart
-class Item {
+struct Item {
   def init(name String, price Int64) {
     self.name = name
     self.price = price
@@ -232,14 +232,14 @@ println("min ${lo}, max ${hi}")
 min 1, max 9
 ```
 
-## 4 · Classes and interfaces
+## 4 · Structs and interfaces
 
-`class` is the only notation for user-defined types. Fields come into
-existence through `self.x = ...` inside `init`, and nowhere else — a class
+`struct` is the only notation for user-defined types. Fields come into
+existence through `self.x = ...` inside `init`, and nowhere else — a struct
 is an immutable value type, and instances with equal content are `==`:
 
 ```emo run id=objects-values
-class Point {
+struct Point {
   def init(x Int64, y Int64) {
     self.x = x
     self.y = y
@@ -267,7 +267,7 @@ Methods end in `?` when they answer a Bool. A method that "changes" a
 value returns a new instance; the original is untouched:
 
 ```emo run id=objects-methods
-class Ticket {
+struct Ticket {
   def init(price Int64, sold Bool) {
     self.price = price
     self.sold = sold
@@ -303,20 +303,20 @@ true
 
 An `interface` declares method signatures, and satisfaction is structural —
 no `implements` declaration, no inheritance. The interface belongs to the
-consumer: a class never needs to know it exists:
+consumer: a struct never needs to know it exists:
 
 ```emo run id=objects-interfaces
 interface Greeter {
   def greet() String
 }
 
-class English {
+struct English {
   def greet() String {
     return "Hello"
   }
 }
 
-class Chinese {
+struct Chinese {
   def greet() String {
     return "你好"
   }
@@ -334,6 +334,59 @@ println(welcome(Chinese.new()))
 Hello!
 你好!
 ```
+
+A struct may declare **type parameters**, a bracketed list after its name.
+They name the types an instance gets, and every use of the struct is checked
+against them — the constructor's arguments settle them, and a method's
+answer takes the instance's type. No type is spelled at the call site:
+
+```emo run id=objects-type-params
+struct Cell[T] {
+  def init(value T) {
+    self.value = value
+  }
+
+  def get() T {
+    return self.value
+  }
+}
+
+struct Pair[K, V] {
+  def init(key K, value V) {
+    self.key = key
+    self.value = value
+  }
+
+  def swap() Pair[V, K] {
+    return Pair.new(self.value, self.key)
+  }
+
+  def second() V {
+    return self.value
+  }
+}
+
+const answer = Cell.new(41)
+println(answer.get() + 1)
+
+const word Cell[String] = Cell.new("hi")
+println(word.get() + "!")
+
+const pair = Pair.new(1, "one")
+println(pair.swap().second())
+```
+
+```output
+42
+hi!
+1
+```
+
+`Cell.new(41)` is a `Cell[Int64]` from its argument, so `answer.get() + 1`
+is checked as Int64 arithmetic; a binding may spell the arguments when it
+wants to, as `word` does. Inside the struct a value of `T` is stored,
+passed, and returned, never operated on — its type is the instance's to
+say (see [Type System](type-system.md)).
 
 ## 5 · Enums and `case`
 
@@ -366,14 +419,14 @@ blue
 ```
 
 A branch may carry a `when` guard, and a tuple scrutinee matches several
-facts at once. `_` matches anything:
+facts at once. `default` catches whatever is left:
 
 ```emo run id=enums-case
 def mood(n Int64) String {
   case n {
     0 then { return "zero" }
     _ when n < 0 then { return "negative" }
-    _ then { return "positive" }
+    default then { return "positive" }
   }
 }
 
@@ -515,17 +568,17 @@ def check(n Int64) Int64 {
 ## 8 · Modules and packages
 
 A file is a module, and a directory is a module path. A package is a
-module prefix: `require "json"` brings the standard library's JSON
+module prefix: `import "json"` brings the standard library's JSON
 package into scope, and the manifest pins the version. There is no
 install step — the compiler carries the standard library inside it.
 
 ```emo run id=modules-json-decode deps=json
-require "json"
+import "json"
 
 const (R.ok, doc) = json.decode("{\"name\": \"tea\", \"price\": 12}")
 if doc.is(json.JsonObject) {
   println(doc.get("name").as_string())
-  println(doc.get("price").as_int())
+  println(doc.get("price").as_int64())
 }
 ```
 
@@ -539,7 +592,7 @@ arrays are built from explicit pairs and arrays, and `encode` writes the
 compact form:
 
 ```emo run id=modules-json-build deps=json
-require "json"
+import "json"
 
 const order = json.object([
   ("id", json.int64(7)),
@@ -555,12 +608,10 @@ println(json.encode(order))
 ## 9 · Processes
 
 A process is cheap: `do call()` starts one and answers its pid. A message
-is sent with `<-`, and `receive` matches the message at the head of the
-mailbox against its branches. The language also offers **selective**
-receive — a guard (`n when n > 3`) or a pattern the head does not match
-lets the mailbox be scanned, with the non-matching message staying queued —
-but the Wasm backend in this tree dispatches the head only, so the runnable
-blocks below stay with FIFO receives.
+is sent with `<-`, and `receive` matches its branches against the
+messages in the mailbox. The language also offers **selective** receive —
+a guard (`n when n > 3`) or a pattern the head does not match lets the
+mailbox be scanned, with the non-matching message staying queued.
 
 ```emo run id=processes-pingpong
 def worker(boss Pid, n Int64) {
@@ -578,9 +629,8 @@ receive {
 42
 ```
 
-Messages queue in the order they arrive, and each `receive` takes the head.
-On Wasm a `receive` must be the last statement of its body, so a second take
-is its own function:
+Messages queue in the order they arrive, and each `receive` takes the first
+message its branches match:
 
 ```emo run id=processes-queue
 def first(boss Pid) {
@@ -611,15 +661,15 @@ second
 
 ## 10 · A small business slice
 
-The pieces meet in one program: JSON from the outside world, a class for
+The pieces meet in one program: JSON from the outside world, a struct for
 the domain value, `(R, …)` for data that can be wrong, a `Map` for the
 report, and integer arithmetic for money. It decodes an order, validates
 each line, totals by category, and adds tax — the shape of a small service:
 
 ```emo run id=business deps=json
-require "json"
+import "json"
 
-class Line {
+struct Line {
   def init(name String, category String, price Int64, qty Int64) {
     self.name = name
     self.category = category
@@ -636,8 +686,8 @@ def parse_line(item json.Json) (R, Line) {
   if item.is(json.JsonObject) {
     const name = item.get("name").as_string()
     const category = item.get("category").as_string()
-    const price = item.get("price").as_int()
-    const qty = item.get("qty").as_int()
+    const price = item.get("price").as_int64()
+    const qty = item.get("qty").as_int64()
     if qty <= 0 {
       return (R.error, "order: ${name} has no quantity")
     }
@@ -673,7 +723,7 @@ if doc.is(json.JsonObject) {
     for var i = 0; i < categories.length(); i = i + 1 {
       net = net + totals.get(categories[i])
     }
-    const tax = net * doc.get("tax").as_int() / 100
+    const tax = net * doc.get("tax").as_int64() / 100
     println(totals)
     println("net ${net}, tax ${tax}, total ${net + tax}")
   }
@@ -687,13 +737,13 @@ net 74, tax 7, total 81
 
 The program never asks "could this be null": a value is a `Json`, the
 narrowing `is()` calls prove its shape, and a failed parse is a value the
-`case` handles. The domain class carries the arithmetic, and the `Map`
+`case` handles. The domain struct carries the arithmetic, and the `Map`
 keeps the report in the order categories were first seen.
 
 ## 11 · Where next
 
 You now know the shape of the language: explicit calls, `const`/`var`,
-classes as immutable value types, structural interfaces, `case` with
+structs as immutable value types, structural interfaces, `case` with
 guards, collections, `(R, …)` errors, packages, and processes.
 
 The next reads:

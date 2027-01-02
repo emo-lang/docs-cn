@@ -320,6 +320,9 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
   table { display: block; overflow-x: auto; }
   th, td { overflow-wrap: anywhere; }
 }
+
+.sidebar-sections { margin-bottom: 0.5rem; }
+.sidebar-sections a { font-size: 0.79rem; }
 </style>
 </head>
 <body>
@@ -328,7 +331,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
   </button>
   <a class="site-name" href="/zh/">emo<span>.docs</span></a>
-  <nav class="nav-links"><a class="nav-link" href="/zh/">概览</a><a class="nav-link" href="/zh/guides/tour/">语言导览</a><a class="nav-link active" href="/zh/guides/emo-ui/intro">EmoUI</a></nav>
+  <nav class="nav-links"><a class="nav-link" href="/zh/">概览</a><a class="nav-link" href="/zh/intro/">语言</a><a class="nav-link" href="/zh/api/">API 参考</a><a class="nav-link" href="/zh/stdlib/">标准库指南</a><a class="nav-link active" href="/zh/guides/emo-ui/intro">EmoUI</a></nav>
   <div class="nav-controls">
     <div class="lang-toggle" role="group" aria-label="Language"><a class="lang" href="/guides/emo-ui/intro">EN</a><span class="lang active" aria-current="true">中文</span></div>
     <button class="theme-toggle" type="button" aria-label="切换到深色主题" title="切换到深色主题" data-label-light="切换到浅色主题" data-label-dark="切换到深色主题">
@@ -342,26 +345,26 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
 </header>
 <div class="page">
   <aside class="sidebar" id="sidebar">
-    <div class="sidebar-group"><p class="sidebar-heading">本页目录</p><ul class="page-toc"><li><a href="#_1">组成</a></li><li><a href="#1-hello-world">1 · Hello, World</a></li><li><a href="#2">2 · 循环与后端接缝</a></li><li><a href="#3-counter">3 · Counter</a></li><li><a href="#4">4 · 一页讲完布局与样式</a></li><li><a href="#5">5 · 接下来</a></li></ul></div>
+    <div class="sidebar-group"><p class="sidebar-heading">文档导航</p><ul class="page-toc sidebar-sections"><li><a class="" href="/zh/intro/">语言参考</a></li><li><a class="" href="/zh/lang/">核心类型指南</a></li><li><a class="" href="/zh/api/">API 参考</a></li><li><a class="" href="/zh/stdlib/">标准库指南</a></li><li><a class="" href="/zh/guides/tour/">语言导览</a></li><li><a class="active" href="/zh/guides/emo-ui/intro">EmoUI 指南</a></li></ul></div><div class="sidebar-group"><p class="sidebar-heading">本页目录</p><ul class="page-toc"><li><a href="#组成">组成</a></li><li><a href="#1-hello-world">1 · Hello, World</a></li><li><a href="#2-循环与后端接缝">2 · 循环与后端接缝</a></li><li><a href="#3-counter">3 · Counter</a></li><li><a href="#4-一页讲完布局与样式">4 · 一页讲完布局与样式</a></li><li><a href="#5-接下来">5 · 接下来</a></li></ul></div>
   </aside>
   <div class="sidebar-mask"></div>
   <main class="content">
-<h1 id="emoui">EmoUI 入门</h1>
-<p>EmoUI 是 Emo 的 UI 框架：一棵声明式组件树，渲染到 macOS/AppKit 窗口、
-GTK 4 窗口、终端、服务端页面与浏览器 DOM。一个应用就是普通 Emo——一个
+<h1 id="emoui-入门">EmoUI 入门</h1>
+<p>EmoUI 是 Emo 的 UI 框架：一棵声明式组件树，渲染到
+macOS/AppKit 窗口与 GTK 4 窗口。一个应用就是普通 Emo——一个
 model、一个纯 <code>update</code>、一个纯 <code>view</code>——后端是唯一与平台相关的部分。</p>
 <p>本指南从零写两个应用：一个显示 Hello, World 的窗口，以及一个带加减按钮
 的计数器。两者都是完整的：每个例子的 <code>package.emo</code> 与 <code>main.emo</code> 都完整
 给出。</p>
-<h2 id="_1">组成</h2>
+<h2 id="组成">组成</h2>
 <ul>
 <li><strong><code>emo/ui</code></strong> 是可移植核心：节点构造器(<code>column</code>、<code>row</code>、<code>text</code>、
   <code>button</code>……)、带类型的 <code>Style</code>、循环(<code>ui.run</code>)以及后端接缝。它是
   纯 Emo，不点名任何平台。</li>
-<li><strong>后端包</strong>负责把树画出来：<code>emo/ui_macos</code>、<code>emo/ui_gtk</code>、<code>emo/ui_tui</code>、
-  <code>emo/ui_ssr</code>、<code>emo/ui_browser</code>，以及无头的 <code>ui.debug</code>。</li>
+<li><strong>后端包</strong>负责把树画出来：<code>emo/ui_macos</code>、<code>emo/ui_gtk</code>，以及无头的
+  <code>ui.debug</code>。</li>
 <li><strong>下面两个应用在每个后端上都一样。</strong> 改掉 <code>main</code> 的最后一行——以及
-  manifest 里的后端依赖——同一个窗口就搬到 GTK、终端、网页或浏览器上。</li>
+  manifest 里的后端依赖——同一个窗口就搬到 GTK 上。</li>
 </ul>
 <p>EmoUI 住在本仓库的 <code>projects/emo-ui/</code> 下;它的包版本是 <code>0.1.0</code>，不在
 编译器内置的标准库里。下面的例子用 macOS 后端和 <code>c</code> 目标。先像项目自己
@@ -371,7 +374,7 @@ $ scripts/stage-registry.sh &quot;$PWD/.emo-registry&quot;
 $ export EMO_REGISTRY=&quot;$PWD/.emo-registry&quot;
 </code></pre>
 <p>原生窗口是一个构建出来的程序，不是解释器运行：<code>emo run</code> 拒绝 foreign
-代码(E3009)，所以用 <code>emo build</code> 构建，再启动二进制。</p>
+代码(E3009)，所以用 <code>emo build -t c</code> 构建，再启动二进制。</p>
 <h2 id="1-hello-world">1 · Hello, World</h2>
 <p>第一个应用是一个只有一行文字的窗口。</p>
 <pre><code class="language-emo">// package.emo
@@ -387,8 +390,8 @@ package {
 }
 </code></pre>
 <pre><code class="language-emo">// main.emo
-require &quot;emo/ui&quot;
-require &quot;emo/ui_macos&quot;
+import &quot;emo/ui&quot;
+import &quot;emo/ui_macos&quot;
 
 def view(reg ui.Registry, model Int64) ui.Node {
   return ui.column([
@@ -426,7 +429,7 @@ $ ./hello
 <li><strong><code>ui_macos.backend(title, width, height, script)</code></strong> 是平台入口。尺寸
   单位是点;最后一个参数是测试用的自驱动输入脚本，真实应用传 <code>""</code>。</li>
 </ul>
-<h2 id="2">2 · 循环与后端接缝</h2>
+<h2 id="2-循环与后端接缝">2 · 循环与后端接缝</h2>
 <p>整个框架就是一个循环：</p>
 <pre><code class="language-text">model ──view──▶ tree ──backend──▶ window
   ▲                                 │
@@ -463,21 +466,6 @@ $ ./hello
 <td>带 GTK 4 的 <code>c</code></td>
 </tr>
 <tr>
-<td>终端</td>
-<td><code>ui_tui.backend(width, height, input)</code></td>
-<td><code>ocaml</code>、<code>c</code>、<code>typescript</code>、<code>beam</code></td>
-</tr>
-<tr>
-<td>服务端页面</td>
-<td><code>ui_ssr.backend(title)</code>(或 <code>ui_ssr.page(title, root)</code>)</td>
-<td>五个托管目标</td>
-</tr>
-<tr>
-<td>浏览器</td>
-<td><code>ui_browser.backend(title)</code></td>
-<td><code>browser</code></td>
-</tr>
-<tr>
 <td>无头</td>
 <td><code>ui.debug.render(root)</code></td>
 <td>每个托管目标</td>
@@ -502,8 +490,8 @@ package {
 }
 </code></pre>
 <pre><code class="language-emo">// main.emo
-require &quot;emo/ui&quot;
-require &quot;emo/ui_macos&quot;
+import &quot;emo/ui&quot;
+import &quot;emo/ui_macos&quot;
 
 enum Msg {
   inc,
@@ -559,7 +547,7 @@ $ ./counter
 <p>计数器可以减到负数，没有任何东西阻止它——如果要有业务规则，它属于
 <code>update</code>，不属于按钮。这就是这个循环的意义：<code>update</code> 拥有策略，<code>view</code>
 拥有画面，后端拥有平台。</p>
-<h2 id="4">4 · 一页讲完布局与样式</h2>
+<h2 id="4-一页讲完布局与样式">4 · 一页讲完布局与样式</h2>
 <ul>
 <li><strong>容器</strong>是 <code>ui.column</code>、<code>ui.row</code> 与 <code>ui.scroll</code>，都接收一份
   <code>Array[ui.Node]</code>。运行时才知道的列表用 <code>ArrayBuilder</code> 攒起来，以
@@ -572,25 +560,21 @@ $ ./counter
   写出来：<code>ui.text("a", ui.style())</code>。</li>
 <li><strong>宽度和高度是 <code>(R, Float64)</code></strong>：<code>(R.ok, 12.0)</code> 是一个尺寸，
   <code>(R.error, 0.0)</code> 交给平台决定。上面的计数器用 <code>grow</code> 而不是固定宽度，
-  因为 <code>Style</code> 的数字在 macOS 和 GTK 上是点、在终端是字符格、在浏览器
-  是像素——固定尺寸在这些单位之间不可移植。</li>
+  因为 <code>Style</code> 的数字在 macOS 和 GTK 上是点——固定尺寸在这些单位之间
+  不可移植。</li>
 <li><strong>key</strong>(<code>ui.keyed("id", node)</code>)在列表重排时保住子节点的身份。没有
   key 时，身份由位置与类型决定。</li>
 </ul>
-<h2 id="5">5 · 接下来</h2>
+<h2 id="5-接下来">5 · 接下来</h2>
 <ul>
 <li><a href="https://github.com/emo-lang/emo/tree/develop/projects/emo-ui/apps/calculator"><code>projects/emo-ui/apps/calculator/</code></a>
   ——完整演算的应用：一个 model、一个纯 update、一个纯 view，以及共享同一个
-  app 模块的七个后端入口(debug、TUI、SSR、macOS、GTK、浏览器、
-  framebuffer)。</li>
+  app 模块的四个后端入口(debug、macOS、GTK、framebuffer)。</li>
 <li><a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/ui.md"><code>projects/emo-ui/docs/ui.md</code></a>——
   核心参考：节点、样式、diff 与循环。</li>
 <li>旁边的后端参考：
   <a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/ui_macos.md"><code>ui_macos</code></a>、
-  <a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/ui_gtk.md"><code>ui_gtk</code></a>、
-  <a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/ui_tui.md"><code>ui_tui</code></a>、
-  <a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/ui_ssr.md"><code>ui_ssr</code></a>、
-  <a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/ui_browser.md"><code>ui_browser</code></a> 与
+  <a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/ui_gtk.md"><code>ui_gtk</code></a> 与
   <a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/docs/debug.md"><code>debug</code></a>。</li>
 <li><a href="https://github.com/emo-lang/emo/blob/develop/docs/emo-ui.md"><code>emo-ui.md</code></a>——框架为什么是这个形状，证据是什么。</li>
 <li><a href="https://github.com/emo-lang/emo/blob/develop/projects/emo-ui/README.zh-CN.md"><code>projects/emo-ui/README.zh-CN.md</code></a>
@@ -697,5 +681,6 @@ document.querySelectorAll('pre').forEach(function (pre) {
   }
 })();
 </script>
+
 </body>
 </html>

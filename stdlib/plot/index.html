@@ -1,0 +1,1256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The `plot` Package</title>
+<meta name="description" content="2D charting for arrays and tables. Everything renders one value graph — Figure holding Axes, each holding marks — to SVG, to braille text for a terminal, or…">
+<link rel="icon" href="/logo.png">
+<script>
+(function () {
+  try {
+    if (localStorage.getItem('emo-theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+:root {
+  --bg: #ffffff;
+  --panel: #f6f8fa;
+  --sunk: #f6f8fa;
+  --line: #eaecef;
+  --text: #2c3e50;
+  --dim: #6a737d;
+  --accent: #3eaf7c;
+  --accent-dim: #c6e8d8;
+  --header-bg: rgba(255, 255, 255, 0.92);
+  --code-text: #476582;
+  --strong: #2c3e50;
+  --out-bg: #f0f9f4;
+  --out-text: #2d6a4f;
+  --on-accent: #ffffff;
+  --sidebar-bg: #f7f8fa;
+  --navbar-h: 3.2rem;
+  --mono: "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", Arial, sans-serif;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #1e1e20;
+  --panel: #252529;
+  --sunk: #252529;
+  --line: #3a3a3f;
+  --text: #eaecef;
+  --dim: #9da5b0;
+  --accent: #4fc08d;
+  --accent-dim: #2f6b4f;
+  --header-bg: rgba(30, 30, 32, 0.92);
+  --code-text: #c8d3e0;
+  --strong: #ffffff;
+  --out-bg: #1e2a24;
+  --out-text: #a8d8c2;
+  --on-accent: #0b120e;
+  --sidebar-bg: #202024;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* ---- navbar ---- */
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: var(--navbar-h);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 1.5rem;
+  background: var(--header-bg);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--line);
+}
+.site-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  white-space: nowrap;
+}
+.site-name span { color: var(--accent); }
+.site-name:hover { text-decoration: none; }
+.nav-links { display: flex; align-items: center; gap: 1.2rem; margin-left: 1rem; font-size: 0.82rem; }
+.nav-link { color: var(--text); }
+.nav-link:hover { color: var(--accent); text-decoration: none; }
+.nav-link.active { color: var(--accent); font-weight: 600; }
+.nav-controls { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; }
+.menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  padding: 0;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.menu-toggle svg { width: 1.1rem; height: 1.1rem; }
+.lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  line-height: 1;
+}
+.lang-toggle .lang { display: inline-block; padding: 0.35rem 0.5rem; color: var(--dim); }
+.lang-toggle a.lang:hover { color: var(--text); background: var(--panel); text-decoration: none; }
+.lang-toggle .lang.active { color: var(--on-accent); background: var(--accent); font-weight: 600; }
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.theme-toggle:hover { color: var(--accent); }
+.theme-toggle svg { width: 0.9rem; height: 0.9rem; display: block; }
+.github-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  color: var(--dim);
+  border-radius: 6px;
+}
+.github-link:hover { color: var(--text); background: var(--panel); text-decoration: none; }
+.github-link svg { width: 0.95rem; height: 0.95rem; display: block; }
+.theme-toggle .icon-sun { display: none; }
+.theme-toggle .icon-moon { display: block; }
+[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+
+/* ---- page: sidebar + content ---- */
+.page { display: grid; grid-template-columns: 14.4rem minmax(0, 1fr); align-items: start; }
+.sidebar {
+  position: sticky;
+  top: var(--navbar-h);
+  height: calc(100vh - var(--navbar-h));
+  overflow-y: auto;
+  padding: 1.25rem 0.75rem 1.75rem;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--line);
+  font-size: 0.82rem;
+}
+.sidebar-group { margin-bottom: 1.75rem; }
+.sidebar-heading {
+  margin: 0.2rem 0 0.4rem 0.6rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.page-toc { list-style: none; margin: 0; padding: 0; }
+.page-toc ul { list-style: none; margin: 0; padding-left: 0.85rem; }
+.page-toc li { margin: 0.15rem 0; }
+.page-toc a {
+  display: block;
+  padding: 0.18rem 0.6rem;
+  color: var(--dim);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+.page-toc a:hover { color: var(--accent); text-decoration: none; }
+.page-toc a.active { color: var(--accent); font-weight: 600; }
+.sidebar-mask { display: none; }
+
+/* ---- content ---- */
+.content {
+  min-width: 0;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 1.75rem 2rem 3.5rem;
+  overflow-wrap: break-word;
+}
+.content h1 { font-size: 1.85rem; line-height: 1.3; margin: 0 0 0.8rem; }
+.content h2 {
+  font-size: 1.35rem;
+  line-height: 1.35;
+  margin: 2rem 0 0.75rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--line);
+}
+.content h3 { font-size: 1.1rem; margin: 1.5rem 0 0.6rem; }
+.content h1, .content h2, .content h3 { font-weight: 600; }
+.content h1, .content h2, .content h3 { scroll-margin-top: calc(var(--navbar-h) + 0.75rem); }
+.content p { margin: 0.8rem 0; }
+.content ul, .content ol { margin: 0.8rem 0; padding-left: 1.4rem; }
+.content li { margin: 0.25rem 0; }
+.content strong { font-weight: 600; color: var(--strong); }
+.content img { max-width: 100%; }
+code {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  color: var(--code-text);
+  background: var(--panel);
+  padding: 0.2rem 0.4rem;
+  border-radius: 3px;
+}
+pre {
+  position: relative;
+  margin: 0.9rem 0;
+  padding: 1rem 1.25rem;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: auto;
+}
+pre code {
+  display: block;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--code-text);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  white-space: pre;
+}
+pre.output { background: var(--out-bg); border-color: var(--accent-dim); }
+pre.output code { color: var(--out-text); }
+pre .copy {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.15rem 0.45rem;
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  color: var(--dim);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+pre:hover .copy { opacity: 1; }
+pre .copy:hover { color: var(--accent); }
+table { width: 100%; border-collapse: collapse; margin: 0.9rem 0; font-size: 0.8rem; }
+th, td { border: 1px solid var(--line); padding: 0.5em 0.8em; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+blockquote {
+  margin: 1rem 0;
+  padding: 0.2rem 0.9rem;
+  border-left: 0.2rem solid var(--line);
+  color: var(--dim);
+}
+hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
+.header-anchor {
+  float: left;
+  margin-left: -1em;
+  color: var(--accent);
+  opacity: 0;
+  text-decoration: none;
+}
+.content h2:hover .header-anchor, .content h3:hover .header-anchor { opacity: 1; text-decoration: none; }
+.page-footer {
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 0.75rem;
+}
+.page-footer p { margin: 0.25rem 0; }
+
+@media (max-width: 900px) {
+  .nav-links { display: none; }
+  .menu-toggle { display: inline-flex; }
+  .navbar { padding: 0 1rem; gap: 0.6rem; }
+  .site-name { font-size: 1.05rem; }
+  .page { grid-template-columns: 1fr; }
+  .sidebar {
+    position: fixed;
+    top: var(--navbar-h);
+    left: 0;
+    width: 80%;
+    max-width: 20rem;
+    height: calc(100vh - var(--navbar-h));
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    z-index: 30;
+    box-shadow: 2px 0 8px rgba(0, 0, 0, 0.12);
+  }
+  body.sidebar-open .sidebar { transform: none; }
+  .sidebar-mask {
+    display: none;
+    position: fixed;
+    inset: var(--navbar-h) 0 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 25;
+  }
+  body.sidebar-open .sidebar-mask { display: block; }
+  .content { padding: 1.25rem 1rem 2.5rem; }
+  .content h1 { font-size: 1.6rem; }
+  table { display: block; overflow-x: auto; }
+  th, td { overflow-wrap: anywhere; }
+}
+
+.sidebar-sections { margin-bottom: 0.5rem; }
+.sidebar-sections a { font-size: 0.79rem; }
+</style>
+</head>
+<body>
+<header class="navbar">
+  <button class="menu-toggle" type="button" aria-label="Menu" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+  </button>
+  <a class="site-name" href="/">emo<span>.docs</span></a>
+  <nav class="nav-links"><a class="nav-link" href="/">Overview</a><a class="nav-link" href="/intro/">Language</a><a class="nav-link" href="/api/">API Reference</a><a class="nav-link active" href="/stdlib/">Stdlib Guide</a><a class="nav-link" href="/guides/emo-ui/intro">EmoUI</a></nav>
+  <div class="nav-controls">
+    <div class="lang-toggle" role="group" aria-label="Language"><span class="lang active" aria-current="true">EN</span><a class="lang" href="/zh/stdlib/plot/">中文</a></div>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme" data-label-light="Switch to light theme" data-label-dark="Switch to dark theme">
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+    <a class="github-link" href="https://github.com/emo-lang/emo" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+    </a>
+  </div>
+</header>
+<div class="page">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-group"><p class="sidebar-heading">Documentation</p><ul class="page-toc sidebar-sections"><li><a class="" href="/intro/">Language reference</a></li><li><a class="" href="/lang/">Core types guide</a></li><li><a class="" href="/api/">API Reference</a></li><li><a class="active" href="/stdlib/">Stdlib guides</a></li><li><a class="" href="/guides/tour/">Language tour</a></li><li><a class="" href="/guides/emo-ui/intro">EmoUI guide</a></li></ul></div><div class="sidebar-group"><p class="sidebar-heading">On this page</p><ul class="page-toc"><li><a href="#using-the-package">Using the package</a></li><li><a href="#the-canvas-session-surface-quick-path">The Canvas session surface (quick path)</a><ul class="page-toc"><li><a href="#canvas-methods">Canvas methods</a></li><li><a href="#style-handles">Style handles</a></li></ul></li><li><a href="#the-declarative-value-surface">The declarative value surface</a></li><li><a href="#missing-numbers">Missing numbers</a></li><li><a href="#tables">Tables</a></li><li><a href="#channels">Channels</a></li><li><a href="#the-relational-charts">The relational charts</a></li><li><a href="#the-distribution-charts">The distribution charts</a></li><li><a href="#the-categorical-charts">The categorical charts</a></li><li><a href="#the-matrix-charts">The matrix charts</a></li><li><a href="#faceting">Faceting</a></li><li><a href="#themes">Themes</a></li><li><a href="#the-panel-grid">The panel grid</a></li><li><a href="#marks">Marks</a></li><li><a href="#a-worked-example">A worked example</a></li><li><a href="#output">Output</a></li><li><a href="#targets-and-what-is-landed">Targets and what is landed</a></li></ul></div>
+  </aside>
+  <div class="sidebar-mask"></div>
+  <main class="content">
+<h1 id="the-plot-package">The <code>plot</code> Package</h1>
+<p>2D charting for arrays and tables. Everything renders one value graph —
+<code>Figure</code> holding <code>Axes</code>, each holding marks — to SVG, to braille text for
+a terminal, or to a PNG file, and is pure Emo on the package's declared
+targets (<code>c</code> and <code>wasm</code>), answering byte-for-byte.</p>
+<p>For pyplot-style incremental drawing, <code>plot.canvas()</code> builds a local
+<code>Canvas</code> session object whose <code>line</code> / <code>scatter</code> / <code>bar</code> / <code>hist</code> calls
+accumulate marks into its current panel and return typed style handles.
+For pure value assembly, <code>figure()</code> / <code>axes()</code> and <code>with_*</code> build the
+immutable <code>Figure</code> graph directly. Neither path uses a process-global
+current figure.</p>
+<h2 id="using-the-package">Using the package</h2>
+<pre><code class="language-emo">import &quot;plot&quot;
+</code></pre>
+<p>The standard library ships with the compiler, but its packages are
+versioned like any other: <code>import "plot"</code> needs <code>"plot" = "0.1.0"</code> in
+the manifest's <code>deps</code> block.</p>
+<p>The package's public modules are <code>plot</code> (the root module: <code>Canvas</code>, value
+types, builders, and the original dataset functions), <code>plot.mark</code> (marks
+and their styles), and <code>plot.stat</code> (the same 14 Table-driven chart kinds
+taking typed <code>Channels</code>). One <code>import "plot"</code> binds <code>plot</code> and brings
+<code>plot.mark</code> and <code>plot.stat</code> into scope under <code>plot.mark</code> and <code>plot.stat</code>.</p>
+<h2 id="the-canvas-session-surface-quick-path">The Canvas session surface (quick path)</h2>
+<p><code>Canvas</code> is a mutable <code>class</code> owned by the caller — the pyplot-like
+surface without pyplot's global current figure/axes, format strings, or
+magic subplot integers. Series methods append marks to the current panel
+in draw order and cycle the theme palette by default.</p>
+<pre><code class="language-emo">import &quot;plot&quot;
+
+const c = plot.canvas()
+c.line([2019.0, 2020.0, 2021.0], [30.0, 42.0, 39.0]).color(plot.blue).label(&quot;plan&quot;)
+c.line([2019.0, 2020.0, 2021.0], [28.0, 46.0, 41.0]).dash(plot.dashed).label(&quot;actual&quot;)
+c.title(&quot;Revenue&quot;).x_label(&quot;Year&quot;).y_label(&quot;USD m&quot;)
+c.domain(2018.0, 2022.0, 0.0, 50.0)
+
+println(c.to_terminal())
+// on a native target with `file` imported and pinned:
+// file.write(&quot;chart.svg&quot;, c.to_svg())
+</code></pre>
+<pre><code class="language-emo">def canvas() Canvas
+def session(fn Block[(Canvas), Canvas]) Figure
+</code></pre>
+<h3 id="canvas-methods"><code>Canvas</code> methods</h3>
+<p>All mutating methods return <code>self</code> (the same <code>Canvas</code>) for chaining
+unless they return a handle:</p>
+<pre><code class="language-emo">// Series — draw into the current panel and return a style handle
+def line(x Array[Float64], y Array[Float64]) LineHandle
+def line_y(y Array[Float64]) LineHandle                       // x = 0, 1, ..., n-1
+def scatter(x Array[Float64], y Array[Float64]) ScatterHandle
+def bar(labels Array[String], values Array[Float64]) BarHandle    // exact heights
+def area(x Array[Float64], y Array[Float64]) AreaHandle
+def band(xs Array[Float64], lo Array[Float64], hi Array[Float64]) BandHandle
+def hist(values Array[Float64]) HistHandle                    // ceil(sqrt(n)) bins (min 1)
+def hist_bins(values Array[Float64], bins Int64) HistHandle
+def box(labels Array[String], values Array[Float64]) BoxHandle    // Tukey stats from raw values
+def reg(x Array[Float64], y Array[Float64]) Canvas             // points, OLS line, 95% band
+def text(x Float64, y Float64, body String) TextHandle
+def annotate(body String, x Float64, y Float64, tx Float64, ty Float64) AnnotationHandle
+
+// Decoration — current panel unless noted
+def title(s String) Canvas          // panel title
+def figure_title(s String) Canvas   // figure title
+def x_label(s String) Canvas
+def y_label(s String) Canvas
+def domain(xlo Float64, xhi Float64, ylo Float64, yhi Float64) Canvas
+def x_domain(lo Float64, hi Float64) Canvas
+def y_domain(lo Float64, hi Float64) Canvas
+def auto_domain() Canvas
+def x_scale(s Scale) Canvas
+def y_scale(s Scale) Canvas
+def grid(on Bool) Canvas            // this panel's gridlines
+def legend(on Bool) Canvas
+def size(w Float64, h Float64) Canvas
+def set_theme(t Theme) Canvas
+
+// Panels and composition
+def subplots(rows Int64, cols Int64) Canvas
+def select(row Int64, col Int64) Canvas        // 0-based row and column
+def share_domains(s Share) Canvas             // Share.all (default) or Share.none
+def shared_legend(on Bool) Canvas
+def add_marks(ms Array[Mark]) Canvas
+def set_axes(ax Axes) Canvas
+def clear_panel() Canvas
+def clear() Canvas
+
+// Export — immutable snapshot and renders
+def figure() Figure
+def to_svg() String
+def to_terminal() String
+def to_png() Bytes
+</code></pre>
+<p>Notes on behavior:</p>
+<ul>
+<li>One x coordinate system per panel: categorical marks (<code>bar</code>, <code>box</code>,
+  <code>strip</code>, <code>point</code>, <code>violin</code>, <code>heatmap</code> — band positions <code>0..n</code>) and
+  continuous marks (<code>line</code>, <code>scatter</code>, <code>area</code>, <code>hist</code>, <code>band</code> — raw
+  values) cannot share a panel. Mixing them raises at the drawing call
+  and again at render — the shared domain would stretch one scale over
+  both coordinate systems and garble each — so put each family on its
+  own panel (<code>subplots</code> + <code>select</code>). Text and annotation marks are
+  overlays at coordinates the caller chose and join either family.</li>
+<li><code>line</code>, <code>scatter</code>, and <code>area</code> raise on unequal <code>x</code>/<code>y</code> lengths at call
+  time (and so do the <code>plot.mark.line</code>/<code>scatter</code>/<code>area</code> factories); <code>bar</code>
+  checks <code>labels.length() = values.length()</code>. <code>bar</code> on <code>Canvas</code> draws the exact <code>values</code> given (no averaging);
+  <code>plot.stat.bar</code> is the one that aggregates means by category level.</li>
+<li><code>box</code> on <code>Canvas</code> computes Tukey quartiles, 1.5·IQR whiskers, and
+  fliers from raw observations (<code>Canvas.box</code> labels may be in any order;
+  levels sort by bytes like elsewhere).</li>
+<li><code>c.figure()</code> snapshots an immutable <code>Figure</code>: subsequent edits on <code>c</code>
+  never change an already-extracted <code>Figure</code>.</li>
+<li><code>c.set_theme(t)</code> updates the canvas theme and recolors palette-backed
+  series. Explicit <code>.color(...)</code> marks keep their color.</li>
+<li><code>select(row, col)</code> is 0-based and checks <code>row</code>/<code>col</code> against the
+  current <code>subplots</code> grid. <code>clear_panel()</code> resets the current panel to a
+  default <code>Axes</code> and invalidates handles into it (restyling a cleared
+  handle raises); <code>clear()</code> resets all panels and the figure title.</li>
+</ul>
+<h3 id="style-handles">Style handles</h3>
+<p>A handle holds the <code>Canvas</code> and its mark's id. Its methods mutate that
+mark and return the handle itself. Marks removed by <code>clear_panel</code> /
+<code>clear</code> / <code>subplots</code> invalidate their handles: styling a stale handle
+raises.</p>
+<table>
+<thead>
+<tr>
+<th>Handle</th>
+<th>Methods (each returns the handle)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LineHandle</code></td>
+<td><code>color(c)</code>, <code>width(w)</code>, <code>dash(d)</code>, <code>marker(m)</code>, <code>marker_size(s)</code>, <code>label(s)</code></td>
+</tr>
+<tr>
+<td><code>ScatterHandle</code></td>
+<td><code>color(c)</code>, <code>size(s)</code>, <code>marker(m)</code>, <code>label(s)</code>, <code>colors(cs)</code>, <code>sizes(ss)</code></td>
+</tr>
+<tr>
+<td><code>BarHandle</code></td>
+<td><code>color(c)</code>, <code>width(w)</code>, <code>label(s)</code></td>
+</tr>
+<tr>
+<td><code>AreaHandle</code></td>
+<td><code>color(c)</code>, <code>edge_color(c)</code>, <code>edge_width(w)</code>, <code>label(s)</code></td>
+</tr>
+<tr>
+<td><code>HistHandle</code></td>
+<td><code>color(c)</code>, <code>edge_color(c)</code>, <code>edge_width(w)</code>, <code>label(s)</code></td>
+</tr>
+<tr>
+<td><code>BandHandle</code></td>
+<td><code>color(c)</code>, <code>label(s)</code></td>
+</tr>
+<tr>
+<td><code>BoxHandle</code></td>
+<td><code>color(c)</code>, <code>edge_color(c)</code>, <code>edge_width(w)</code>, <code>width(w)</code>, <code>label(s)</code></td>
+</tr>
+<tr>
+<td><code>TextHandle</code></td>
+<td><code>color(c)</code>, <code>size(s)</code></td>
+</tr>
+<tr>
+<td><code>AnnotationHandle</code></td>
+<td><code>color(c)</code>, <code>size(s)</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>ScatterHandle.colors</code> and <code>sizes</code> set per-point color and size arrays
+(shorter arrays fall back to the style value for remaining points).
+Opacity is intentionally not a handle method because the renderers do
+not render opacity yet.</p>
+<p>Short typed constants live at the <code>plot</code> root:</p>
+<pre><code class="language-emo">// (Int64, Int64, Int64) sRGB values:
+plot.red  plot.blue  plot.green  plot.orange  plot.purple
+plot.black  plot.white  plot.gray
+// plot.mark.Dash values:
+plot.solid  plot.dashed  plot.dotted  plot.dash_dot
+// plot.mark.Marker values:
+plot.circle  plot.square  plot.triangle  plot.diamond  plot.cross  plot.plus
+
+def rgb(r Int64, g Int64, b Int64) (Int64, Int64, Int64)
+def hex(s String) (Int64, Int64, Int64)   // &quot;#rrggbb&quot; or &quot;rrggbb&quot;; malformed raises
+</code></pre>
+<p><code>session</code> gives pyplot's linear block flow with lexical scope and no
+global state: it passes a fresh <code>Canvas</code> to the arrow block and renders
+whatever <code>Figure</code> comes from <code>block(c).figure()</code>:</p>
+<pre><code class="language-emo">const fig = plot.session() -&gt; (cv plot.Canvas) {
+  cv.line_y([1.0, 4.0, 9.0, 16.0]).color(plot.red).marker(plot.circle)
+  cv.title(&quot;Squares&quot;).x_label(&quot;index&quot;)
+  return cv
+}
+println(fig.to_svg())
+</code></pre>
+<h2 id="the-declarative-value-surface">The declarative value surface</h2>
+<pre><code class="language-emo">def figure() Figure
+def axes() Axes
+def svg(fig Figure) String
+def terminal(fig Figure) String
+def png(fig Figure) Bytes
+
+// Figure
+def with_title(t String) Figure
+def with_size(w Float64, h Float64) Figure
+def with_theme(t Theme) Figure
+def with_grid(rows Int64, cols Int64) Figure
+def with_axes(a Array[Axes]) Figure
+def with_added_axis(ax Axes) Figure
+def with_share(s Share) Figure
+def with_shared_legend(on Bool) Figure
+// plus methods to_svg() String, to_terminal() String, to_png() Bytes
+
+// Axes
+def with_x_label(s String) Axes
+def with_y_label(s String) Axes
+def with_x_scale(s Scale) Axes
+def with_y_scale(s Scale) Axes
+def with_x_domain(a Float64, b Float64) Axes
+def with_y_domain(a Float64, b Float64) Axes
+def with_auto_domain() Axes
+def with_marks(m Array[Mark]) Axes
+def with_mark(m Mark) Axes
+def with_grid(on Bool) Axes
+def with_legend(on Bool) Axes
+def with_title(s String) Axes
+
+def grid_style() GridStyle
+def rgb(r Int64, g Int64, b Int64) (Int64, Int64, Int64)
+</code></pre>
+<p><code>figure()</code> and <code>axes()</code> build the defaults, and <code>with_*</code> refines a value.
+Structs are immutable, so every <code>with_*</code> answers a new value; the whole
+figure is a plain value graph. <code>with_mark</code> appends one mark where
+<code>with_marks</code> replaces the list. <code>with_added_axis</code> appends one <code>Axes</code> and
+grows the grid's row count (keeping its column count) if the grid was
+full. <code>with_theme</code> also recolors every mark carrying a palette slot (see
+Themes); explicitly colored marks keep their own ink. <code>svg(fig)</code> (or
+<code>fig.to_svg()</code>) returns the SVG document as a <code>String</code>; <code>terminal</code> and
+<code>png</code> walk the same graph to terminal text and PNG <code>Bytes</code>.</p>
+<pre><code class="language-emo">enum Scale { linear, log }
+enum Domain { auto, fixed }
+enum Share { all, none }
+</code></pre>
+<p>The scale enums reach an axes through <code>with_x_scale</code> / <code>with_y_scale</code>.
+A log axis spans whole decades: the domain snaps to the enclosing
+powers of ten, ticks sit on the 1-2-5 steps through each decade (the
+2 and 5 steps join only while the span is two decades or less), and a
+nonpositive value or domain raises — a log axis maps positive numbers
+and nothing else.</p>
+<p>A domain is <code>Domain.auto</code> — inferred from every mark's span, the
+default — or <code>Domain.fixed</code> through <code>with_x_domain(a, b)</code> /
+<code>with_y_domain(a, b)</code>, which carries the caller's ends verbatim: ticks
+respect the fixed ends, and an inverted domain (<code>lo &gt;= hi</code>) raises.
+Marks are clipped to the plot rectangle in pixel space (<code>internal/clip</code>):
+line segments (Liang-Barsky), polygons (Sutherland-Hodgman), marker
+centers, and rectangles never draw past the panel. Geometry already
+inside the rectangle is emitted unchanged, and free <code>Annotation</code> arrows
+draw in pixel space to their text anchor.</p>
+<p>The grid draws behind the marks when both the panel's <code>grid</code> flag
+(<code>Axes.with_grid</code>, default <code>true</code>) and the theme's <code>GridStyle.visible</code>
+are true: horizontal lines at the y ticks and vertical lines at the x
+ticks. <code>GridStyle</code> carries <code>color</code>, <code>width</code>, <code>dash</code> (the line <code>Dash</code>
+enum), and <code>visible</code>. The default is a light solid line at width 1.0,
+refined through <code>Theme.with_grid</code>.</p>
+<h2 id="missing-numbers">Missing numbers</h2>
+<p>A missing number is a presence tag, not <code>NaN</code> — Emo's floats cannot
+carry one. A numeric column keeps its slot in the
+values array, and a parallel presence array names the empty slots:</p>
+<pre><code class="language-emo">enum Presence { present, absent }
+</code></pre>
+<p>The statistics read a column beside its presence array and skip the
+<code>absent</code> entries, so one missing value costs an observation, not the
+whole column. The parallel presence column rides the <code>Table</code> the
+dataset layer builds (<code>plot.table</code> / <code>plot.table_missing</code>).</p>
+<h2 id="tables">Tables</h2>
+<p>The dataset charts read a <code>Table</code> — the one data structure the package
+owns: column-oriented, minimal, and built only through validating
+builders.</p>
+<pre><code class="language-emo">def table(numbers Map[String, Array[Float64]], labels Map[String, Array[String]]) Table
+def table_missing(numbers Map[String, Array[Float64]], presence Map[String, Array[Presence]], labels Map[String, Array[String]]) Table
+def table_builder() TableBuilder
+</code></pre>
+<p>Numeric columns and categorical columns live in maps keyed by column
+name, and every column shares one row count. <code>table</code> builds the
+all-present table — each numeric column gets its presence array built
+beside it; <code>table_missing</code> takes the presence columns the caller
+wrote. <code>TableBuilder</code> chains column additions (<code>.num(name, vals)</code>,
+<code>.num_missing(name, vals, presence)</code>, <code>.cat(name, labels)</code>) and its
+<code>build()</code> fills default all-present presence arrays before running the
+same checks as <code>table_missing</code>:</p>
+<pre><code class="language-emo">const meals = plot.table_builder().num(&quot;bill&quot;, bills).num(&quot;tip&quot;, tips).cat(&quot;day&quot;, days).build()
+</code></pre>
+<p>All builders validate the shape and raise on a violation, because a
+table written as a literal is programmer intent: two columns of
+different lengths, one name claimed by both kinds, a numeric column
+with no presence column — or a stray presence column, or one whose
+length disagrees with its numbers — are all contract violations.</p>
+<p>Access goes through the column's kind:</p>
+<pre><code class="language-emo">const tips = plot.table(
+  { &quot;total_bill&quot;: [16.99, 10.34, 21.01], &quot;tip&quot;: [1.01, 1.66, 3.50] },
+  { &quot;time&quot;: [&quot;Lunch&quot;, &quot;Dinner&quot;, &quot;Dinner&quot;] }
+)
+tips.rows
+tips.number(&quot;total_bill&quot;)
+tips.presence(&quot;total_bill&quot;)
+tips.label(&quot;time&quot;)
+</code></pre>
+<p><code>number(name)</code> answers a numeric column's values, <code>presence(name)</code> the
+parallel presence array beside it, and <code>label(name)</code> a categorical
+column's values; <code>rows</code> is the row count. Reading a name the table
+carries under the other kind, or a name it does not carry, raises. An
+empty pair of maps is a table of zero rows.</p>
+<p><code>Table</code> lives at the <code>plot</code> root, and it must not grow into a
+data-frame: the data-facing entry points added later (a CSV or JSON
+reader) will return <code>(R.error, reason)</code> instead of raising, because
+data read from outside is not programmer intent.</p>
+<h2 id="channels">Channels</h2>
+<p>Channels come in two forms:</p>
+<ul>
+<li><strong><code>Channels</code></strong> — the typed builder (<code>plot.channels()</code>) whose methods
+  are the eight channel names: <code>.x(name)</code>, <code>.y(name)</code>, <code>.color(name)</code>,
+  <code>.size(name)</code>, <code>.marker(name)</code>, <code>.dash(name)</code>, <code>.facet_row(name)</code>,
+  <code>.facet_col(name)</code>. An unknown channel method is a compile error. The
+  14 functions in <code>plot.stat</code> (<code>plot.stat.scatter</code>, <code>plot.stat.line</code>,
+  <code>plot.stat.reg</code>, <code>plot.stat.hist</code>, <code>plot.stat.kde</code>, <code>plot.stat.ecdf</code>,
+  <code>plot.stat.box</code>, <code>plot.stat.violin</code>, <code>plot.stat.bar</code>, <code>plot.stat.count</code>,
+  <code>plot.stat.strip</code>, <code>plot.stat.point</code>, <code>plot.stat.heatmap</code>,
+  <code>plot.stat.clustermap</code>) and their 14 <code>plot.stat.&lt;kind&gt;_axes</code> twins take
+  <code>(t Table, ch Channels)</code> and answer <code>Figure</code> or <code>Axes</code>. <code>Channels.to_map()</code>
+  converts back to the map form.</li>
+<li><strong><code>Map[String, String]</code></strong> — the channel map accepted by the root
+  <code>plot.scatter(t, ch)</code> functions and <code>*_axes</code> functions, whose keys are
+  channels and whose values are column names, so a key left out is a
+  channel unused:</li>
+</ul>
+<pre><code class="language-emo">{ &quot;x&quot;: &quot;total_bill&quot;, &quot;y&quot;: &quot;tip&quot;, &quot;color&quot;: &quot;time&quot; }
+</code></pre>
+<p>The vocabulary is eight words — <code>x</code>, <code>y</code>, <code>color</code>, <code>size</code>, <code>marker</code>,
+<code>dash</code>, <code>facet_row</code>, <code>facet_col</code> — and a mapping that carries anything
+else raises. Each chart family reads only the channels it supports: the
+relational charts read the full set, the distribution and categorical
+charts read <code>x</code>, <code>y</code>, <code>color</code>, and the two facet channels, and the
+matrix charts read only the facets. A mapping that carries a channel
+its family does not read raises. Channel values are column names only:
+a constant belongs in the mark style, never in the mapping.</p>
+<p>The <code>color</code> channel dispatches on the column's kind, and the dispatch
+is a function on its own:</p>
+<pre><code class="language-emo">plot.channel_colors(tips, &quot;time&quot;, plot.theme())
+</code></pre>
+<p>A label column resolves through the theme palette by the level's
+sorted position — levels are distinct and ordered by their bytes — and
+a number column normalizes its observed values over their span and
+reads the theme colormap, a column whose values all agree sitting at
+the map's low end. An absent slot keeps its place with the low end
+too, since the chart layer never draws it. An unknown column raises.</p>
+<h2 id="the-relational-charts">The relational charts</h2>
+<p>The dataset charts are one function per chart kind: each takes the
+table and the channel mapping and answers a whole <code>Figure</code> — one axes
+carrying the marks the mapping builds, the axes labelled from the
+channel's column names — which <code>svg</code> renders and the <code>with_*</code> methods
+refine like any figure.</p>
+<pre><code class="language-emo">def scatter(t Table, ch Map[String, String]) Figure
+def line(t Table, ch Map[String, String]) Figure
+def reg(t Table, ch Map[String, String]) Figure
+</code></pre>
+<p>The <code>x</code> and <code>y</code> channels are required, and both name number columns —
+a label column there raises through the table's own kind check. A row
+where either column is absent drops out of the chart; a chart left
+with no drawable row raises. Everything else is per chart, and a
+mapping that carries a channel its chart does not read raises:</p>
+<ul>
+<li><code>scatter</code> reads <code>color</code>, <code>size</code>, and <code>marker</code>.</li>
+<li><code>line</code> reads <code>color</code>, <code>marker</code>, and <code>dash</code>.</li>
+<li><code>reg</code> reads only the pair.</li>
+</ul>
+<p>The <code>color</code> channel dispatches on the column's kind, the same dispatch
+<code>plot.channel_colors</code> answers. A label column splits the rows into one
+series per level — colored by the level's sorted position in the theme
+palette and named by the level in the legend, a level two grouping
+channels share named once. A number column (a scatter's) colors each
+point where it sits on the column's observed span, through the theme
+colormap. The <code>size</code> channel scales each point between half and one
+and a half times the style's size over its column's observed span. The
+<code>marker</code> and <code>dash</code> channels read label columns and pick each level's
+point stamp — circle, square, triangle, diamond, cross, plus, wrapping
+the list — and stroke pattern — solid, dashed, dotted, dash dot. The
+line chart draws each series in the rows' own order: a table's row
+order is intent, so the chart does not sort. Label-channel group colors
+carry a palette slot and are re-dressed by <code>with_theme</code>; numeric
+colormap colors are normalized and colored at build time.</p>
+<pre><code class="language-emo">const meals = plot.table(
+  { &quot;bill&quot;: [16.99, 10.34, 21.01, 23.68], &quot;tip&quot;: [1.01, 1.66, 3.50, 3.31],
+    &quot;party&quot;: [2.0, 3.0, 2.0, 4.0] },
+  { &quot;day&quot;: [&quot;Sun&quot;, &quot;Sat&quot;, &quot;Sun&quot;, &quot;Sat&quot;] }
+)
+plot.svg(plot.scatter(meals, { &quot;x&quot;: &quot;bill&quot;, &quot;y&quot;: &quot;tip&quot;, &quot;color&quot;: &quot;day&quot;, &quot;size&quot;: &quot;party&quot; }))
+</code></pre>
+<p><code>reg</code> fits the least-squares line over the points and draws the 95%
+confidence band for the mean response under them — the band first, so
+the points sit on it. The band is a <code>plot.mark.band</code> filled with the
+band style, sampled over the kept span at fifty grid points; the fit
+line joins the legend as <code>fit</code>, the band as <code>95% band</code>. Two drawable
+rows are the floor, and an x column whose values do not spread raises
+through the fit.</p>
+<p>The facet channels split any chart into panels — see "Faceting"
+below. The violations raise: an unknown channel, a channel the chart
+does not read, a missing <code>x</code> or <code>y</code>, a grouping or facet channel
+handed a number column, a <code>size</code> or number <code>color</code> column with no
+observed values, a chart with no drawable rows, and a <code>reg</code> with fewer
+than two.</p>
+<h2 id="the-distribution-charts">The distribution charts</h2>
+<p><code>hist</code>, <code>kde</code>, and <code>ecdf</code> read one numeric column and draw one mark
+per <code>color</code> level — the split working like the relational charts' —
+and <code>box</code> and <code>violin</code> group a numeric column by a label one:</p>
+<pre><code class="language-emo">def hist(t Table, ch Map[String, String]) Figure
+def kde(t Table, ch Map[String, String]) Figure
+def ecdf(t Table, ch Map[String, String]) Figure
+def box(t Table, ch Map[String, String]) Figure
+def violin(t Table, ch Map[String, String]) Figure
+</code></pre>
+<p><code>hist</code> counts the kept values into equal-width bins spanning their
+shared range — the square root of the count of them, at least one —
+one histogram per level over the shared grid, so the levels compare.
+<code>kde</code> draws one density curve per level, the bandwidth Silverman's
+rule of thumb answers over the level's own values, the grid three
+bandwidths past each end at a hundred points. <code>ecdf</code> draws one
+staircase per level, each value's cumulative proportion stepping up at
+the value. The three label their y axes <code>count</code>, <code>density</code>, and
+<code>proportion</code>.</p>
+<p><code>box</code> and <code>violin</code> sit on the <code>x</code> column's levels — a number column
+there raises, the boxes sit on the levels, not on numbers. Each level's
+<code>y</code> values summarize through the Tukey statistics: <code>box</code> draws the
+whiskers, the filled quartile box, the median line, and the fliers
+stamped beyond the whiskers; <code>violin</code> draws a mirrored density per
+level, the same Silverman bandwidth and grid shape the <code>kde</code> chart
+reads, every density normalized across the row so the violins compare.
+A level with no observed <code>y</code> values never appears; a level whose values
+do not spread has no density and raises. The <code>color</code> channel is not
+read by <code>box</code> or <code>violin</code> yet.</p>
+<p>The single-column charts need the <code>x</code> channel, the grouped pair needs
+both; the absent rows drop out as everywhere, a chart with no drawable
+row raises, and an unknown channel, an unread channel, or a <code>color</code>
+mapping to a number column raises too. A constant column has no
+density: the <code>kde</code> chart raises rather than drawing a spike.</p>
+<h2 id="the-categorical-charts">The categorical charts</h2>
+<p><code>bar</code>, <code>count</code>, <code>strip</code>, and <code>point</code> sit on the <code>x</code> column's levels —
+a number column there raises, the marks sit on the levels, not on
+numbers:</p>
+<pre><code class="language-emo">def bar(t Table, ch Map[String, String]) Figure
+def count(t Table, ch Map[String, String]) Figure
+def strip(t Table, ch Map[String, String]) Figure
+def point(t Table, ch Map[String, String]) Figure
+</code></pre>
+<p><code>bar</code> and <code>point</code> need the <code>y</code> channel and aggregate each level's
+observed y values by their mean — one bar per level, and one stamped,
+connected mean walking the bands in their sorted order. <code>count</code> needs
+no <code>y</code> at all: one bar per level, its height the number of rows the
+level carries. <code>strip</code> draws the raw points at their bands' centers,
+one mark per <code>color</code> level — the split working like the relational
+charts' — the points unjittered and in the rows' own order, so
+overlapping points are the data. <code>strip</code> labels its y axis from the
+<code>y</code> column and <code>count</code> labels it <code>count</code>.</p>
+<h2 id="the-matrix-charts">The matrix charts</h2>
+<p><code>heatmap</code> and <code>clustermap</code> read the whole table as a matrix: the
+numeric columns are the cells' columns and the rows the cells' rows,
+and one label column — exactly one — names the rows; with none, or
+several, the rows number from 1. The channel mapping carries no column
+names here, only the facet channels, so it is normally empty:</p>
+<pre><code class="language-emo">def heatmap(t Table, ch Map[String, String]) Figure
+def clustermap(t Table, ch Map[String, String]) Figure
+</code></pre>
+<pre><code class="language-emo">const corr = plot.table(
+  { &quot;alpha&quot;: [1.00, 0.41, 0.18], &quot;beta&quot;: [0.41, 1.00, 0.55], &quot;gamma&quot;: [0.18, 0.55, 1.00] },
+  { &quot;row&quot;: [&quot;alpha&quot;, &quot;beta&quot;, &quot;gamma&quot;] }
+)
+plot.svg(plot.heatmap(corr, {}))
+</code></pre>
+<p>Every cell takes its color where its value sits on the cells' own
+span, through the theme colormap — a constant matrix sits at the map's
+low end. The column names label the x bands and the row names the y
+bands, so neither axis ticks numbers. <code>clustermap</code> draws the same cells
+with the rows and the columns each reordered by average-linkage
+clustering over their euclidean distances, so neighbors are the similar
+ones; the trees themselves are not drawn — the order is the clustering.
+A table with no number column, or with no rows, raises.</p>
+<h2 id="faceting">Faceting</h2>
+<p>Every chart reads the <code>facet_row</code> and <code>facet_col</code> channels. Each names
+a label column, and the column's levels — distinct, in byte order like
+every other grouping — split the chart into panels: <code>facet_row</code>'s
+levels down, <code>facet_col</code>'s across, one channel alone a 1 × N or N × 1
+strip. Every cell draws the chart over the rows it holds, so a cell
+whose level combination has no rows stays blank, and the facet columns
+themselves stay out of a heatmap's row-name rule.</p>
+<pre><code class="language-emo">plot.scatter(meals, { &quot;x&quot;: &quot;bill&quot;, &quot;y&quot;: &quot;tip&quot;, &quot;color&quot;: &quot;day&quot;, &quot;facet_col&quot;: &quot;time&quot; })
+plot.hist(exam, { &quot;x&quot;: &quot;score&quot;, &quot;facet_row&quot;: &quot;class&quot; })
+</code></pre>
+<p>The panels compare: the figure keeps <code>Share.all</code>, so every panel draws
+on the union of the panels' domains (the matrix charts keep their own
+cell grids under <code>Share.none</code>); each panel is titled from its levels —
+<code>time = Lunch</code>, both facets joined with a comma; the axis labels sit at
+the outer edge only, the x label on the bottom row and the y label on
+the first column; and the panels' own legends give way to one legend
+for the whole figure, at its right, listing every labeled mark once by
+label — the same level is the same color in every panel, since the
+levels sort over the whole table. A facet channel handed a number
+column raises, like the grouping channels.</p>
+<p>The pieces are ordinary figure values, so a hand-built grid can use
+them too: <code>Axes.with_title</code> is the panel title, <code>Figure.with_shared_legend</code>
+the figure-level legend, and each chart's single-panel form —
+<code>scatter_axes</code>, <code>hist_axes</code>, <code>heatmap_axes</code>, and so on for all fourteen
+— answers the <code>Axes</code> alone for a table, ready for <code>with_axes</code>.</p>
+<h2 id="themes">Themes</h2>
+<p>A theme dresses the whole figure: the background and foreground inks,
+the grid, axis, title, and label styles, the palette and colormap the
+<code>color</code> channel resolves through, the spacing between panels, and
+the default size a <code>figure()</code> starts at. <code>figure()</code> builds the default
+light theme, and <code>with_theme</code> swaps it on a figure:</p>
+<pre><code class="language-emo">plot.figure().with_theme(plot.dark_theme())
+</code></pre>
+<pre><code class="language-emo">def theme() Theme
+def dark_theme() Theme
+
+def palette() Palette
+def viridis() Colormap
+def sequential() Colormap
+def diverging() Colormap
+</code></pre>
+<p><code>Theme</code> carries <code>background</code> and <code>foreground</code> (sRGB triples), <code>grid</code>
+(a <code>GridStyle</code>), <code>axis</code> (an <code>AxisStyle</code>: the spine color and width, the
+tick mark length, and the x/y axis label size), <code>title</code> and <code>label</code>
+(<code>TextStyle</code>s: color, size, anchor, weight), <code>palette</code>, <code>cmap</code>,
+<code>spacing</code>, and <code>width</code> / <code>height</code>. Every field refines through a
+<code>with_*</code> copy method: <code>with_background</code>, <code>with_foreground</code>, <code>with_grid</code>,
+<code>with_axis</code>, <code>with_title</code>, <code>with_label</code>, <code>with_palette</code>, <code>with_cmap</code>,
+<code>with_spacing</code>, <code>with_size</code>.</p>
+<p>A <code>Palette</code> wraps a list of colors and answers <code>color(i)</code> wrapping
+around the list. A <code>Colormap</code> pins stops at positions across 0.0–1.0
+and answers <code>at(t)</code> by interpolating the bracketing stops' channels in
+<code>Float64</code>; an empty list, an out-of-range position, or a descending
+position raises. The built-ins are starting points: <code>palette()</code> lists
+the five mark families' default colors, and <code>viridis()</code> /
+<code>sequential()</code> / <code>diverging()</code> approximate their targets with five
+stops each.</p>
+<p>Styles whose <code>palette_idx</code> is <code>-1</code> (every default mark style and anything
+refined with <code>with_color</code>) draw their own <code>style.color</code>. Styles with
+<code>palette_idx &gt;= 0</code> — set by <code>Canvas</code> auto-cycling and by label-channel
+grouping — draw that palette slot's current color after <code>Figure.with_theme</code>
+or <code>Canvas.set_theme</code>, so group colors follow theme swaps. <code>Theme</code>
+supplies the palette, colormap, inks, grid, and sizes the rest.</p>
+<h2 id="the-panel-grid">The panel grid</h2>
+<p><code>Figure.grid</code> lays the figure's axes out as rows × cols panels,
+separated by the theme spacing; <code>with_grid(rows, cols)</code> sets it, and
+the default <code>(1, 1)</code> is one full-size panel. Cells fill row major and a
+grid with more cells than axes leaves the tail blank; more axes than
+cells raises, as does a row or column count below 1. The figure title
+sits above the grid, drawn once.</p>
+<p><code>Share.all</code> — the default — resolves every panel's own domain first and
+then draws each on the union, so panels compare against one scale;
+<code>Share.none</code> leaves each panel on its own. The union binds panels of
+one coordinate family per axis: a fixed domain is the caller's pinned
+span and joins nothing, and a categorical panel's bands union only with
+other categorical panels while raw values union with raw values — one
+scale stretched over both coordinate systems garbles each.</p>
+<pre><code class="language-emo">plot.figure().with_title(&quot;Quarterly review&quot;).with_grid(2, 2)
+  .with_axes([units_ax, revenue_ax, costs_ax])
+</code></pre>
+<p>An axes with no marks is a blank cell: it draws nothing and stays out
+of the shared domain. <code>with_shared_legend(true)</code> draws one legend for
+the whole figure at its right — every labeled mark across the panels,
+once by label — and takes that column out of the grid's width; the
+panels' own legends are usually switched off beside it. Splitting one
+dataset into panels by a column's levels is the chart layer's work —
+see "Faceting" — the figure carries the grid, the chart functions fill
+it.</p>
+<h2 id="marks">Marks</h2>
+<p>The marks live in the <code>plot.mark</code> submodule — a package's submodules are
+addressed under its short name. The bar, line, scatter, area, and hist
+marks are T0's, and <code>band</code> joined them for the regression chart:</p>
+<pre><code class="language-emo">def bar(labels Array[String], values Array[Float64]) Bar
+def bar_style() BarStyle
+
+def line(x Array[Float64], y Array[Float64]) Line
+def line_style() LineStyle
+
+def scatter(x Array[Float64], y Array[Float64]) Scatter
+def scatter_style() ScatterStyle
+
+def area(x Array[Float64], y Array[Float64]) Area
+def area_style() AreaStyle
+
+def hist(values Array[Float64], bins Int64) Hist
+def hist_style() HistStyle
+
+def band(xs Array[Float64], lo Array[Float64], hi Array[Float64]) Band
+def band_style() BandStyle
+
+def box(labels Array[String], lows Array[Float64], q1s Array[Float64], medians Array[Float64], q3s Array[Float64], his Array[Float64], flier_xs Array[Float64], fliers Array[Float64]) BoxPlot
+def box_style() BoxStyle
+
+def violin(labels Array[String], points Int64, xs Array[Float64], density Array[Float64]) Violin
+def violin_style() ViolinStyle
+
+def strip(labels Array[String], xs Array[Float64], ys Array[Float64]) Strip
+
+def point(labels Array[String], xs Array[Float64], ys Array[Float64]) Point
+def point_style() LineStyle
+
+def text(x Float64, y Float64, body String) TextMark
+def annotate(x Float64, y Float64, tx Float64, ty Float64, body String) Annotation
+</code></pre>
+<p>A mark is a value too. Marks carry both <code>with_style(s)</code> and direct
+<code>with_*</code> pass-throughs for their style fields (<code>Bar</code> has <code>with_color</code> /
+<code>with_width</code> / <code>with_label</code>; <code>Line</code> also has <code>with_dash</code> / <code>with_marker</code> /
+<code>with_marker_size</code>; <code>Scatter</code> also has <code>with_size</code> / <code>with_colors</code> /
+<code>with_sizes</code>; <code>Area</code> and <code>Hist</code> have <code>with_edge_color</code> / <code>with_edge_width</code>;
+<code>Band</code>, <code>BoxPlot</code>, <code>Violin</code>, <code>Strip</code>, <code>Point</code> have the matching fields of
+their style). Every method answers a copy, never mutating:</p>
+<pre><code class="language-emo">plot.mark.line(years, revenue).with_color(plot.blue).with_dash(plot.dashed)
+</code></pre>
+<pre><code class="language-emo">plot.mark.bar(months, sales).with_style(
+  plot.mark.bar_style().with_color((192, 57, 43)).with_width(0.6))
+</code></pre>
+<p>A line draws a stroked polyline through the <code>(x, y)</code> points and stamps
+its marker shape at every point. <code>LineStyle</code> carries <code>color</code>, <code>width</code>,
+<code>dash</code> (<code>Dash.solid</code> / <code>dashed</code> / <code>dotted</code> / <code>dash_dot</code>), <code>marker</code>
+(<code>Marker.none</code> / <code>circle</code> / <code>square</code> / <code>triangle</code> / <code>diamond</code> / <code>cross</code> /
+<code>plus</code>), <code>marker_size</code>, <code>opacity</code>, and <code>label</code>, refined through the same
+<code>with_*</code> copy methods:</p>
+<pre><code class="language-emo">plot.mark.line(years, revenue).with_style(
+  plot.mark.line_style().with_dash(plot.mark.Dash.dashed)
+    .with_marker(plot.mark.Marker.circle))
+</code></pre>
+<p>A scatter stamps its marker at every <code>(x, y)</code> point and connects
+nothing. <code>ScatterStyle</code> carries <code>color</code>, <code>size</code>, <code>marker</code>, <code>opacity</code>,
+and <code>label</code> — the marker vocabulary is the same <code>Marker</code> enum the line
+stamps with, and a scatter with <code>Marker.none</code> draws nothing. A scatter
+also carries per-point color and size overrides — the arrays the
+dataset charts read their <code>color</code> and <code>size</code> channels through; a point
+past an override's end draws the style's value.</p>
+<p>An area fills the closed region between its polyline and the zero
+baseline, negative values dipping below it. <code>AreaStyle</code> carries <code>color</code>
+(the fill), <code>edge_color</code> and <code>edge_width</code> (a stroke along the curve
+itself; the default <code>0.0</code> width draws no edge), <code>opacity</code>, and <code>label</code>.</p>
+<p>A histogram counts its values into equal-width bins spanning the data
+and tiles the bins as bars on the zero baseline. A value equal to the
+maximum counts into the last bin; identical values pile into it too,
+since their span collapses to zero. <code>bins &lt; 1</code> is a contract violation
+and raises. <code>HistStyle</code> carries <code>color</code> (the fill), <code>edge_color</code> and
+<code>edge_width</code> (the bar outlines; white by default at width 1.0),
+<code>opacity</code>, and <code>label</code>.</p>
+<p>A band fills the region between a lower and an upper curve over one
+shared run of <code>xs</code> — one polygon, the upper curve read forward and the
+lower one back — and the regression chart draws its confidence band as
+one. The factory checks that the low and high arrays match the xs and
+that the xs ascend. <code>BandStyle</code> carries <code>color</code> (the fill), <code>opacity</code>,
+and <code>label</code>.</p>
+<p>A box row sits on the categorical face — one box per label at its band
+center: whiskers, the filled quartile box, the median line, and the
+fliers stamped beyond the whiskers. The five statistics arrays share
+the labels' length and the flier arrays their own; the factories check.
+<code>BoxStyle</code> carries the fill and edge <code>color</code>s, <code>edge_width</code>, the band
+fraction <code>width</code>, <code>opacity</code>, and <code>label</code>.</p>
+<p>A violin row mirrors a density per label — the grids and densities are
+flat, one run of <code>points</code> per label, the densities fractions of the
+band's half width. <code>ViolinStyle</code> carries <code>color</code> (the fill), the band
+fraction <code>width</code>, <code>opacity</code>, and <code>label</code>.</p>
+<p>A strip is a scatter over the categorical face: raw points at their
+bands' centers, the xs band coordinates and the arrays sharing their
+length. A point row walks the bands — one value per label, connected
+in band order and stamped with the style's marker; its style is a
+<code>LineStyle</code> (the line connects, the marker stamps) and a strip's is a
+<code>ScatterStyle</code>.</p>
+<p>A <code>TextMark</code> draws free text at <code>(x, y)</code> (12 pt, refined via <code>with_color</code>
+and <code>with_size</code>), and an <code>Annotation</code> places <code>body</code> at <code>(tx, ty)</code> with an
+arrow pointing to data point <code>(x, y)</code> — neither joins the legend.
+<code>plot.mark.box</code> and <code>plot.mark.violin</code> take precomputed statistics or
+density grids; pass raw observations to <code>Canvas.box(labels, values)</code> or
+the <code>plot.stat</code> box/violin charts instead.</p>
+<p>A heatmap is a grid of pre-colored cells — the values row major over
+the column names across and the row names down, each cell's color
+handed in by the chart layer, so the mark knows nothing of colormaps.
+It is the one mark that labels both axes: the column names ride the
+categorical x face and the row names the y face. It carries no style
+and stays out of the legend.</p>
+<p><strong>Colors are <code>(Int64, Int64, Int64)</code> sRGB triples</strong>, each channel 0–255.
+<code>plot.rgb(r, g, b)</code> builds one with the range checked — an
+out-of-range channel raises — and a raw triple is accepted and
+validated when it is drawn. Opacity is a separate <code>Float64</code> on the
+style, never baked into the triple. It rides every style but is not
+rendered yet — the renderer's primitives do not carry an opacity knob
+yet.</p>
+<p>A mark draws itself into an axes through the <code>Mark</code> interface — <code>draw</code>,
+plus the data span it asks the axes to cover: a continuous x and y
+range through <code>x_min</code> / <code>x_max</code> / <code>y_min</code> / <code>y_max</code>, the categorical
+x face through <code>bands</code> and <code>x_labels</code>, and the categorical y face
+through <code>y_labels</code> (empty for every mark but the heatmap) — and it
+feeds the legend:
+<code>legend_label()</code> answers the style's label, <code>legend_sample</code> draws the
+family's swatch. A new mark family is a new struct that satisfies that
+shape.</p>
+<p>With <code>legend</code> on (the default), the labeled marks list into a legend in
+the plot's top-right corner — marks array order, drawn last, one panel
+behind them filled with the theme background and inset by the theme
+spacing. Marks whose label is empty stay out of it. Entry offsets use
+an approximate per-character advance, since the package carries no font
+metrics.</p>
+<h2 id="a-worked-example">A worked example</h2>
+<pre><code class="language-emo">import &quot;plot&quot;
+
+const months = [&quot;Jan&quot;, &quot;Feb&quot;, &quot;Mar&quot;, &quot;Apr&quot;, &quot;May&quot;, &quot;Jun&quot;]
+const sales = [12.0, 18.0, 15.0, 24.0, 21.0, 30.0]
+
+const ax = plot.axes().with_x_label(&quot;Month&quot;).with_y_label(&quot;Sales&quot;).with_marks([plot.mark.bar(months, sales)])
+const chart = plot.figure().with_title(&quot;Monthly sales&quot;).with_axes([ax])
+
+println(plot.svg(chart))
+println(plot.terminal(chart))
+</code></pre>
+<p><code>examples/plot_demo</code> is this program, grown to every chart kind: it
+prints each figure as SVG, then four of the same figure values again
+through <code>terminal</code>. <code>examples/plot_canvas</code> exercises the <code>Canvas</code>,
+style-handle, <code>session</code>, <code>TableBuilder</code>, <code>Channels</code>, and <code>plot.stat</code>
+surface.</p>
+<h2 id="output">Output</h2>
+<p><code>svg</code> (and <code>fig.to_svg()</code>) hands back the document as a <code>String</code>;
+writing it to a file is the caller's step. <code>plot</code> itself depends only on
+<code>bytes</code> and stays pure; with <code>"file" = "0.1.0"</code> pinned and <code>import "file"</code>,
+write SVG with <code>file.write("chart.svg", chart.to_svg())</code> (which returns
+<code>(R, Int64)</code>), and PNG with <code>file.write("chart.png", fig.to_png().to_string())</code>
+— <code>file.write</code> takes a <code>String</code> and <code>Bytes.to_string()</code> keeps the bytes
+verbatim.</p>
+<p>Text is delegated to the viewer: every label is an SVG <code>&lt;text&gt;</code> element,
+so the package carries no font engine. Coordinates and values are
+formatted with the interpreter's float rendering, which is why the bytes
+are identical on every target.</p>
+<p><code>terminal</code> hands back the same figure as text for a terminal — rows of
+braille cells and characters, each row newline-terminated — so a chart
+shows in a CI log or at the command line with <code>println</code>. The figure's
+pixel space maps onto a character grid: four pixels of width make a
+column and eight of height a row, so each cell is two braille dots wide
+and four tall with a terminal glyph's aspect, and the default 640 × 480
+figure prints as 160 columns by 60 rows; <code>with_size</code> resizes it —
+<code>with_size(320.0, 240.0)</code> fits an 80-column terminal. Color is one ink:
+every color becomes a level from 0 to 8 — how many of a cell's eight
+dots it lights — from its luminance contrast against the theme
+background, so a filled mark halftones at its level (a heatmap reads
+as shades), a paper-colored fill paints paper, and a line draws solid,
+sparsely dotted, or not at all by the same level; a dashed line
+alternates three dots on and two off. Labels are set in the grid's own
+characters at their anchors, over the dots; text size and weight do not
+render, and a line is always one dot wide. The output is byte-identical
+on every target, like the SVG.</p>
+<p><code>png</code> hands back the same figure as a PNG file — 8-bit truecolor,
+filtered scanlines, the package's own DEFLATE, CRC-32, and Adler-32, no
+host image library. The rasterizer draws every mark onto a grid at 2 ×
+supersampling — each pixel the average of its 2 × 2 samples — with
+scanline fills for the rects, circles, and polygons, a Bresenham line
+as wide as the stroke for edges, and text set in the Hershey Simplex
+stroke font (the 95 printable ASCII glyphs; a code outside the
+printable band falls to the space), scaled so the cap height is 0.7 of
+the size and laid out from each label's anchor. The answer is <code>Bytes</code>
+rather than a <code>String</code> because a PNG is binary and a <code>String</code> cannot
+carry it as text — write it with <code>file.write</code> on a native target. The output is byte-identical on every target, like the SVG and
+the terminal.</p>
+<h2 id="targets-and-what-is-landed">Targets and what is landed</h2>
+<p>Targets: both hosted targets the package declares — <code>c</code> and <code>wasm</code>.
+That list is the package's, not the language's: the interpreter
+evaluates a program without an artifact, and the full build-target set
+adds the freestanding <code>riscv64</code>, which stays outside this list because
+it refuses <code>Map</code>. The
+whole story, target by target, is
+<a href="https://github.com/emo-lang/emo/blob/develop/docs/demo-targets.md"><code>docs/demo-targets.md</code></a>.</p>
+<p>T0 — what exists today — is the bar, line, scatter, area, and hist
+marks, linear axes with nice-number ticks, a title, axis labels, tick
+marks, the grid, the theme that dresses it all, the validating <code>Table</code>
+the dataset charts read, the channel vocabulary and the <code>color</code>
+channel's kind dispatch, the relational charts — <code>scatter</code>, <code>line</code>,
+and <code>reg</code>, with the <code>band</code> mark joining <code>plot.mark</code> for the
+regression chart — the distribution charts — <code>hist</code>, <code>kde</code>, <code>ecdf</code>,
+<code>box</code>, and <code>violin</code>, with the <code>box</code> and <code>violin</code> marks joining
+<code>plot.mark</code> — the categorical charts — <code>bar</code>, <code>count</code>, <code>strip</code>, and
+<code>point</code>, with the <code>strip</code> and <code>point</code> marks joining <code>plot.mark</code> — the
+matrix charts — <code>heatmap</code> and <code>clustermap</code>, with the <code>heatmap</code> mark
+and the categorical y face joining <code>plot.mark</code> — SVG output, terminal
+output, and PNG output. Both
+axes scale to the marks' declared spans: the y domain covers every
+mark's range, and the x axis ticks numerically unless a mark supplies
+categorical labels. Faceting rides every chart: a facet channel's
+sorted levels split it into panels on one shared domain, each titled
+from its level, with one legend for the figure. The marks and the axes
+draw through the internal
+<code>Renderer</code> interface — <code>DrawContext</code> carries a <code>Renderer</code>, not the
+concrete SVG struct — and the terminal and PNG renderers are its second
+and third implementations: <code>svg</code>, <code>terminal</code>, and <code>png</code> walk one figure
+through one <code>render</code>, differing only in the renderer they construct, so
+another backend joins the same way without disturbing the figure or the
+marks.</p>
+<p>See also: the guide page served as <code>emo man plot-guide</code>
+(<a href="https://github.com/emo-lang/emo/blob/develop/docs/guide/plot-guide.md"><code>docs/guide/plot-guide.md</code></a>),
+<code>examples/plot_canvas</code>, <code>examples/plot_demo</code>, <code>examples/png_demo</code>, and
+the design note
+<a href="https://github.com/emo-lang/emo/blob/develop/docs/visualization.md"><code>docs/visualization.md</code></a>.</p>
+    <footer class="page-footer">
+      <p>Built from <code>docs/stdlib/plot.md</code>; the Chinese mirror is published alongside it.</p>
+      <p><a href="/stdlib/plot/plot.md">source</a> · <a href="https://github.com/emo-lang/emo">GitHub</a> · MIT License</p>
+    </footer>
+  </main>
+</div>
+<script>
+document.querySelectorAll('pre').forEach(function (pre) {
+  if (pre.classList.contains('output')) return;
+  var code = pre.querySelector('code');
+  if (!code) return;
+  var button = document.createElement('button');
+  button.className = 'copy';
+  button.type = 'button';
+  button.textContent = 'copy';
+  button.addEventListener('click', function () {
+    navigator.clipboard.writeText(code.innerText).then(function () {
+      button.textContent = 'copied';
+      setTimeout(function () { button.textContent = 'copy'; }, 1200);
+    });
+  });
+  pre.appendChild(button);
+});
+
+(function () {
+  var root = document.documentElement;
+
+  var btn = document.querySelector('.theme-toggle');
+  if (btn) {
+    var lightLabel = btn.getAttribute('data-label-light') || 'Switch to light theme';
+    var darkLabel = btn.getAttribute('data-label-dark') || 'Switch to dark theme';
+    function isDark() { return root.getAttribute('data-theme') === 'dark'; }
+    function label() {
+      var next = isDark() ? lightLabel : darkLabel;
+      btn.setAttribute('aria-label', next);
+      btn.title = next;
+    }
+    btn.addEventListener('click', function () {
+      if (isDark()) {
+        root.removeAttribute('data-theme');
+        try { localStorage.setItem('emo-theme', 'light'); } catch (e) {}
+      } else {
+        root.setAttribute('data-theme', 'dark');
+        try { localStorage.setItem('emo-theme', 'dark'); } catch (e) {}
+      }
+      label();
+    });
+    label();
+  }
+
+  var menu = document.querySelector('.menu-toggle');
+  var mask = document.querySelector('.sidebar-mask');
+  function closeSidebar() {
+    document.body.classList.remove('sidebar-open');
+    if (menu) menu.setAttribute('aria-expanded', 'false');
+  }
+  if (menu) {
+    menu.addEventListener('click', function () {
+      var open = document.body.classList.toggle('sidebar-open');
+      menu.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
+  if (mask) mask.addEventListener('click', closeSidebar);
+  document.querySelectorAll('.sidebar a').forEach(function (a) {
+    a.addEventListener('click', closeSidebar);
+  });
+
+  document.querySelectorAll('.content h2[id], .content h3[id]').forEach(function (h) {
+    if (h.querySelector('.header-anchor')) return;
+    var a = document.createElement('a');
+    a.className = 'header-anchor';
+    a.href = '#' + h.id;
+    a.textContent = '#';
+    a.setAttribute('aria-hidden', 'true');
+    h.insertBefore(a, h.firstChild);
+  });
+
+  var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.page-toc a'));
+  if (tocLinks.length && 'IntersectionObserver' in window) {
+    var byId = {};
+    tocLinks.forEach(function (a) {
+      var id = decodeURIComponent(a.getAttribute('href').slice(1));
+      byId[id] = a;
+    });
+    var current = null;
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var link = byId[entry.target.id];
+        if (!link || link === current) return;
+        if (current) current.classList.remove('active');
+        link.classList.add('active');
+        current = link;
+      });
+    }, { rootMargin: '-70px 0px -75% 0px' });
+    document.querySelectorAll('.content h2[id], .content h3[id]').forEach(function (h) {
+      observer.observe(h);
+    });
+  }
+})();
+</script>
+
+</body>
+</html>
