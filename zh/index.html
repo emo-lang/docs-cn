@@ -331,7 +331,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
   </button>
   <a class="site-name" href="/zh/">emo<span>.docs</span></a>
-  <nav class="nav-links"><a class="nav-link active" href="/zh/">概览</a><a class="nav-link" href="/zh/intro/">语言</a><a class="nav-link" href="/zh/api/">API 参考</a><a class="nav-link" href="/zh/stdlib/">标准库指南</a><a class="nav-link" href="/zh/guides/emo-ui/intro">EmoUI</a></nav>
+  <nav class="nav-links"><a class="nav-link active" href="/zh/">概览</a><a class="nav-link" href="/zh/intro/">语言</a><a class="nav-link" href="/zh/api/">API 参考</a><a class="nav-link" href="/zh/projects/">项目 API</a><a class="nav-link" href="/zh/stdlib/">标准库指南</a><a class="nav-link" href="/zh/guides/emo-ui/intro">EmoUI</a></nav>
   <div class="nav-controls">
     <div class="lang-toggle" role="group" aria-label="Language"><a class="lang" href="/">EN</a><span class="lang active" aria-current="true">中文</span></div>
     <button class="theme-toggle" type="button" aria-label="切换到深色主题" title="切换到深色主题" data-label-light="切换到浅色主题" data-label-dark="切换到深色主题">
@@ -345,7 +345,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
 </header>
 <div class="page">
   <aside class="sidebar" id="sidebar">
-    <div class="sidebar-group"><p class="sidebar-heading">文档导航</p><ul class="page-toc sidebar-sections"><li><a class="" href="/zh/intro/">语言参考</a></li><li><a class="" href="/zh/lang/">核心类型指南</a></li><li><a class="" href="/zh/api/">API 参考</a></li><li><a class="" href="/zh/stdlib/">标准库指南</a></li><li><a class="" href="/zh/guides/tour/">语言导览</a></li><li><a class="" href="/zh/guides/emo-ui/intro">EmoUI 指南</a></li></ul></div><div class="sidebar-group"><p class="sidebar-heading">本页目录</p><ul class="page-toc"><li><a href="#go-的简洁">Go 的简洁</a></li><li><a href="#c-的速度">C 的速度</a></li><li><a href="#ruby-的优雅">Ruby 的优雅</a></li><li><a href="#文档如何组织">文档如何组织</a></li><li><a href="#从语言导览开始">从语言导览开始</a></li><li><a href="#然后用-emoui-写界面">然后用 EmoUI 写界面</a></li><li><a href="#阅读路径">阅读路径</a></li></ul></div>
+    <div class="sidebar-group"><p class="sidebar-heading">文档导航</p><ul class="page-toc sidebar-sections"><li><a class="" href="/zh/intro/">语言参考</a></li><li><a class="" href="/zh/lang/">核心类型指南</a></li><li><a class="" href="/zh/api/">API 参考</a></li><li><a class="" href="/zh/projects/">项目 API 参考</a></li><li><a class="" href="/zh/stdlib/">标准库指南</a></li><li><a class="" href="/zh/guides/tour/">语言导览</a></li><li><a class="" href="/zh/guides/emo-ui/intro">EmoUI 指南</a></li></ul></div><div class="sidebar-group"><p class="sidebar-heading">本页目录</p><ul class="page-toc"><li><a href="#go-的简洁">Go 的简洁</a></li><li><a href="#c-的速度">C 的速度</a></li><li><a href="#ruby-的优雅">Ruby 的优雅</a></li><li><a href="#文档如何组织">文档如何组织</a></li><li><a href="#从语言导览开始">从语言导览开始</a></li><li><a href="#然后用-emoui-写界面">然后用 EmoUI 写界面</a></li><li><a href="#阅读路径">阅读路径</a></li></ul></div>
   </aside>
   <div class="sidebar-mask"></div>
   <main class="content">
@@ -494,7 +494,9 @@ Markdown;其中三套同时嵌入编译器二进制。</p>
   <a href="https://docs.emo-lang.cn/api/">https://docs.emo-lang.cn/api/</a>）覆盖全部 43 个标准库包的公开函数、
   方法、struct、class、interface 和 enum，给出参数类型、返回值类型、
   字段类型、用法示例和精确到行的源码链接。内建函数、核心类型方法与内置
-  <code>emo</code> 命名空间在 <a href="https://docs.emo-lang.cn/zh/api/core/">https://docs.emo-lang.cn/zh/api/core/</a>。站点构建时
+  <code>emo</code> 命名空间在 <a href="https://docs.emo-lang.cn/zh/api/core/">https://docs.emo-lang.cn/zh/api/core/</a>。<code>projects/</code> 目录下的
+  可复用包与项目模块树的 API 单独放在 <a href="https://docs.emo-lang.cn/zh/projects/">https://docs.emo-lang.cn/zh/projects/</a>
+  （英文：<a href="https://docs.emo-lang.cn/projects/">https://docs.emo-lang.cn/projects/</a>）。站点构建时
   （<code>just docs-site</code>）签名直接从编译器 AST 提取并经 <code>Emo_check</code> 检查；
   <code>just api-docs-check</code> 校验示例与全站链接。</li>
 </ul>

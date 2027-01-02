@@ -3,8 +3,8 @@
 [English](./README.md)
 
 <https://docs.emo-lang.cn/> 背后的静态页面——Emo 编程语言文档和经编译器检查的
-Web API 参考（英文与中文）。本仓库收录生成的 HTML、说明页旁边的 Markdown
-源文件、共享搜索索引，以及站点 logo。
+Web API 参考（标准库与 `projects/` 项目包，英文与中文）。本仓库收录生成的
+HTML、说明页旁边的 Markdown 源文件、搜索索引，以及站点 logo。
 
 ## 内容
 
@@ -15,7 +15,9 @@ Web API 参考（英文与中文）。本仓库收录生成的 HTML、说明页�
 | `api/`、`zh/api/` | Web API 参考总览：全局符号搜索与全部 43 个标准库包 |
 | `api/core/`、`zh/api/core/` | 核心语言 API：内建函数、核心类型与方法、内置 `emo` 命名空间和内存/GC 内建接口 |
 | `api/<pkg>/`、`zh/api/<pkg>/` | 各包 API 页：每个函数、方法、struct、class、interface、enum 的签名、参数与返回值类型、字段类型、用法示例和精确到行的源码链接 |
-| `api/search-index.js` | API 页面共享的前端搜索索引 |
+| `api/search-index.js` | 标准库/核心 API 页面共享的前端搜索索引 |
+| `projects/`、`zh/projects/` | 项目 API 参考：`/projects/` 总览及 `/projects/<project>/` 下 `projects/` 目录里各可复用包与模块树的 API 页 |
+| `projects/search-index.js` | 项目 API 页面专用的搜索索引 |
 | `intro/`、`zh/intro/` | 由 `docs/intro/` 渲染的语言参考页面 |
 | `lang/`、`zh/lang/` | 由 `docs/lang/` 渲染的核心类型指南 |
 | `stdlib/`、`zh/stdlib/` | 由 `docs/stdlib/` 渲染的标准库文字指南 |
@@ -37,8 +39,8 @@ URL 前加 `/zh/` 前缀。
 python3 -m http.server 8000
 ```
 
-然后打开 <http://localhost:8000/>（中文：<http://localhost:8000/zh/>，英文
-API：<http://localhost:8000/api/>，中文 API：<http://localhost:8000/zh/api/>）。
+然后打开 <http://localhost:8000/>（中文：<http://localhost:8000/zh/>，标准库
+API：<http://localhost:8000/zh/api/>，项目 API：<http://localhost:8000/zh/projects/>）。
 
 ## 页面从哪来
 
@@ -51,7 +53,10 @@ API：<http://localhost:8000/api/>，中文 API：<http://localhost:8000/zh/api/
 - `docs/stdlib.md`、`docs/stdlib/` 及 `docs/zh-CN/` 对应镜像 → 标准库文字指南；
 - `docs/emo-ui/intro.md` 与 `docs/zh-CN/emo-ui/intro.md` → EmoUI 指南；
 - `stdlib/registry/*/*/*.emo` → 由 `devtools/api_doc/extract_api.ml` 从编译器
-  AST 提取并经 `Emo_check` 检查，生成 API 页面和 `api/search-index.js`；
+  AST 提取并经 `Emo_check` 检查，生成标准库 API 页面和 `api/search-index.js`；
+- `projects/` 下的可复用包与项目根模块 → 经 `project_api_model.py` 生成计划并
+  由 `extract_api.ml --plan` 提取检查，生成 `projects/` 页面与
+  `projects/search-index.js`；测试专用的 corpus、golden、probe、demo 包不计入；
 - `public/assets/logo.png` → `logo.png`。
 
 在主仓库里，`just docs-site`（`devtools/build-docs-site.py`）把站点重新构建到
@@ -68,6 +73,7 @@ API：<http://localhost:8000/api/>，中文 API：<http://localhost:8000/zh/api/
 
 - 站点：<https://docs.emo-lang.cn/>
 - API 参考：<https://docs.emo-lang.cn/zh/api/>（英文：<https://docs.emo-lang.cn/api/>）
+- 项目 API：<https://docs.emo-lang.cn/zh/projects/>（英文：<https://docs.emo-lang.cn/projects/>）
 - 语言导览：<https://docs.emo-lang.cn/guides/tour/>
 - EmoUI 指南：<https://docs.emo-lang.cn/guides/emo-ui/intro>
 - 主仓库：<https://github.com/emo-lang/emo>
