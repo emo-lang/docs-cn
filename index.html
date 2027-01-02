@@ -331,7 +331,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
   </button>
   <a class="site-name" href="/">emo<span>.docs</span></a>
-  <nav class="nav-links"><a class="nav-link active" href="/">Overview</a><a class="nav-link" href="/intro/">Language</a><a class="nav-link" href="/api/">API Reference</a><a class="nav-link" href="/stdlib/">Stdlib Guide</a><a class="nav-link" href="/guides/emo-ui/intro">EmoUI</a></nav>
+  <nav class="nav-links"><a class="nav-link active" href="/">Overview</a><a class="nav-link" href="/intro/">Language</a><a class="nav-link" href="/api/">API Reference</a><a class="nav-link" href="/projects/">Projects API</a><a class="nav-link" href="/stdlib/">Stdlib Guide</a><a class="nav-link" href="/guides/emo-ui/intro">EmoUI</a></nav>
   <div class="nav-controls">
     <div class="lang-toggle" role="group" aria-label="Language"><span class="lang active" aria-current="true">EN</span><a class="lang" href="/zh/">中文</a></div>
     <button class="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme" data-label-light="Switch to light theme" data-label-dark="Switch to dark theme">
@@ -345,7 +345,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
 </header>
 <div class="page">
   <aside class="sidebar" id="sidebar">
-    <div class="sidebar-group"><p class="sidebar-heading">Documentation</p><ul class="page-toc sidebar-sections"><li><a class="" href="/intro/">Language reference</a></li><li><a class="" href="/lang/">Core types guide</a></li><li><a class="" href="/api/">API Reference</a></li><li><a class="" href="/stdlib/">Stdlib guides</a></li><li><a class="" href="/guides/tour/">Language tour</a></li><li><a class="" href="/guides/emo-ui/intro">EmoUI guide</a></li></ul></div><div class="sidebar-group"><p class="sidebar-heading">On this page</p><ul class="page-toc"><li><a href="#gos-simplicity">Go&#x27;s simplicity</a></li><li><a href="#cs-speed">C&#x27;s speed</a></li><li><a href="#rubys-elegance">Ruby&#x27;s elegance</a></li><li><a href="#how-the-documentation-is-organized">How the documentation is organized</a></li><li><a href="#start-with-the-language-tour">Start with the language tour</a></li><li><a href="#then-build-a-ui-with-emoui">Then build a UI with EmoUI</a></li><li><a href="#reading-paths">Reading paths</a></li></ul></div>
+    <div class="sidebar-group"><p class="sidebar-heading">Documentation</p><ul class="page-toc sidebar-sections"><li><a class="" href="/intro/">Language reference</a></li><li><a class="" href="/lang/">Core types guide</a></li><li><a class="" href="/api/">API Reference</a></li><li><a class="" href="/projects/">Project API</a></li><li><a class="" href="/stdlib/">Stdlib guides</a></li><li><a class="" href="/guides/tour/">Language tour</a></li><li><a class="" href="/guides/emo-ui/intro">EmoUI guide</a></li></ul></div><div class="sidebar-group"><p class="sidebar-heading">On this page</p><ul class="page-toc"><li><a href="#gos-simplicity">Go&#x27;s simplicity</a></li><li><a href="#cs-speed">C&#x27;s speed</a></li><li><a href="#rubys-elegance">Ruby&#x27;s elegance</a></li><li><a href="#how-the-documentation-is-organized">How the documentation is organized</a></li><li><a href="#start-with-the-language-tour">Start with the language tour</a></li><li><a href="#then-build-a-ui-with-emoui">Then build a UI with EmoUI</a></li><li><a href="#reading-paths">Reading paths</a></li></ul></div>
   </aside>
   <div class="sidebar-mask"></div>
   <main class="content">
@@ -517,7 +517,10 @@ compiler-checked API reference:</p>
   standard-library packages with parameter types, return types, field
   types, usage examples, and source-line links. Core built-in functions,
   built-in types and methods, and the <code>emo</code> runtime namespace live at
-  <a href="https://docs.emo-lang.cn/api/core/">https://docs.emo-lang.cn/api/core/</a>. Signatures are extracted from the
+  <a href="https://docs.emo-lang.cn/api/core/">https://docs.emo-lang.cn/api/core/</a>. Reusable packages and project module
+  trees under <code>projects/</code> are documented separately under
+  <a href="https://docs.emo-lang.cn/projects/">https://docs.emo-lang.cn/projects/</a> (Chinese:
+  <a href="https://docs.emo-lang.cn/zh/projects/">https://docs.emo-lang.cn/zh/projects/</a>). Signatures are extracted from the
   compiler AST and checked by <code>Emo_check</code> when the site is built
   (<code>just docs-site</code>), with integrity and snippet checks in
   <code>just api-docs-check</code>.</li>
